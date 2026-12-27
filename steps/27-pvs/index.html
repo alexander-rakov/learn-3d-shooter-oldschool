@@ -20,13 +20,20 @@
 but it never changes, so it can be done once, in advance. For every leaf of the BSP tree, Quake stores a list of the other
 leaves that could possibly be seen from it, and that list is what makes large levels possible.</p>
 
+<aside class="recap">
+<p><a href="../24-brushes/index.html#the-tree">Step 24: Brushes and a 3D BSP</a>. <strong>BSP</strong> (binary space partitioning): planes cut the level in two, then each half in two, until every piece is all air or all rock. Those final pieces are the leaves. A leaf has no dents, so from any spot in it you can see all of it.</p>
+</aside>
+
 <h2>The problem with walls</h2>
 <p>Front-to-back order and the z-buffer keep hidden walls from being <em>drawn</em>. They don't keep them from being
 <em>looked at</em>. The frustum removes what's behind us and to the sides, but a room straight ahead with three walls in between gets
 walked, clipped, projected, and rejected pixel by pixel. In a level with a hundred rooms, most of the work would go into
 things nobody sees.</p>
-<p>Doom avoided this with solid segs (step 18): when every column was full, it stopped. That worked because
+<p>Doom avoided this with solid segs (<a href="../18-bsp/index.html#walking-it-solid-segs">step 18</a>): when every column was full, it stopped. That worked because
 walls filled whole columns. In Quake they don't.</p>
+<aside class="recap">
+<p><a href="../18-bsp/index.html#walking-it-solid-segs">Step 18: BSP trees</a>. Drawing from near to far, Doom kept a list of the screen columns that a full-height wall had already filled. Nothing behind could show there, so when the list covered the whole screen, it could stop.</p>
+</aside>
 
 <h2>Portals</h2>
 <p>The leaves of the tree are convex pieces of air. You can see from anywhere in a leaf to anywhere else in it. And
@@ -35,18 +42,24 @@ through more openings after that. The openings are called <strong>portals</stron
 <p>Finding them takes only tools we have. Every boundary between two leaves lies in the plane of some node. So take a huge polygon in
 the node's plane, as we did for brushes, and cut it with the planes of all the nodes above. That's the
 complete cut the node makes through space. Now push it down the front half of the tree, splitting it at every node, to find the leaf each piece ends up in,
-and then the same down the back half. A piece with air on both sides is a portal. Step 17 had portals too, but
+and then the same down the back half. A piece with air on both sides is a portal. <a href="../17-heights/index.html#near-to-far-portals">Step 17</a> had portals too, but
 there we got them for free, as two-sided lines.</p>
+<aside class="recap">
+<p><a href="../17-heights/index.html#near-to-far-portals">Step 17: Variable heights</a>. A portal was the opening between two rooms, such as a doorway or a window. We drew the room you were in, then the next room, but only in the columns where the opening was.</p>
+</aside>
 
-<h2>Sealing the outside</h2>
+<h2 id="sealing-the-outside">Sealing the outside</h2>
 <p>Portals solve another problem first. Our block of rock has an outside, and the compiler has been keeping its
 faces, although nobody will ever stand out there. With portals we can tell what's reachable. Start in the leaf where the player starts, and
-flood through the portals, as sound did in step 13. Any face that doesn't border a leaf we reached is thrown out, and
+flood through the portals, as sound did in <a href="../13-shooting/index.html#ears-sound-goes-through-open-doors">step 13</a>. Any face that doesn't border a leaf we reached is thrown out, and
 the tree is built again without them. That removes a quarter of the faces.</p>
+<aside class="recap">
+<p><a href="../13-shooting/index.html#ears-sound-goes-through-open-doors">Step 13: Shooting and enemies</a>. A shot woke every robot that could hear it. We found them with a flood fill: start at your cell, spread to every open neighbour, then to their neighbours, until there's nowhere left to go. Here leaves take the place of cells.</p>
+</aside>
 <p>If the flood gets outside, there's a gap somewhere in the walls. Then the level has a <strong>leak</strong>, and we
 give up with an error.</p>
 
-<h2>What can be seen through two portals?</h2>
+<h2 id="what-can-be-seen-through-two-portals">What can be seen through two portals?</h2>
 <p>Now the main question: standing anywhere in leaf A, which leaves could we see, looking in any direction? Follow every chain of portals out of A. The
 leaf beyond the first portal is certainly visible. So is anything beyond a second portal, more or less. But the further we go, the narrower the view gets, because
 we're looking through the first opening <em>and</em> all the others.</p>
@@ -130,8 +143,11 @@ descendants still dread the word.</p>
 </aside>
 
 <h2>Next</h2>
-<p>We now look only at what might be visible. One thing is left from step 23. We still write some pixels more than once, or at least
+<p>We now look only at what might be visible. One thing is left from <a href="../23-zbuffer/index.html#what-it-costs">step 23</a>. We still write some pixels more than once, or at least
 test them, and the z-buffer is read for each one. Quake's way of drawing the world does neither.</p>
+<aside class="recap">
+<p><a href="../23-zbuffer/index.html#what-it-costs">Step 23: The z-buffer</a>. The z-buffer gets the right answer by comparing depths at every pixel of every polygon, even pixels that turn out to be hidden. That repeated work is called overdraw.</p>
+</aside>
 </article>
 
 <nav class="steps-nav bottom">

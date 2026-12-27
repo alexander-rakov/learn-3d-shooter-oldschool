@@ -36,7 +36,7 @@ and the floor and ceiling are flat. The third dimension only appears at the very
 maths-textbook one. The only visible consequence: positive angles turn <em>clockwise</em> on screen.
 We'll meet that in step 2.</aside>
 
-<h2>Points and vectors</h2>
+<h2 id="points-and-vectors">Points and vectors</h2>
 <p>Both are pairs of numbers, but they mean different things. A <strong>point</strong> is a location
 (where the player stands). A <strong>vector</strong> is a displacement (which way the player
 faces, how far a ray travelled). Point − point = vector; point + vector = point.</p>
@@ -67,7 +67,7 @@ and represents a pure direction. <code>norm(v)</code> divides by the length to g
 mostly keep the facing direction normalised, so that “<code>t</code> units along it” really
 means <code>t</code> cells.</p>
 
-<h3>3. The dot product: “how much of a is along b”</h3>
+<h3 id="3-the-dot-product-how-much-of-a-is-along-b">3. The dot product: “how much of a is along b”</h3>
 <p class="math">a · b = a<sub>x</sub>b<sub>x</sub> + a<sub>y</sub>b<sub>y</sub> = |a| |b| cos θ</p>
 <p>where θ is the angle between the vectors. Three things follow that we'll use a lot:</p>
 <ul>
@@ -80,7 +80,7 @@ means <code>t</code> cells.</p>
   <li>Zero means perpendicular.</li>
 </ul>
 
-<h3>Bonus: the perpendicular</h3>
+<h3 id="bonus-the-perpendicular">Bonus: the perpendicular</h3>
 <p><code>perp(a) = (−a.y, a.x)</code> is <code>a</code> rotated by 90°. Check it: the dot product
 <code>a.x·(−a.y) + a.y·a.x = 0</code>. With y pointing down, this rotation is
 <em>clockwise on screen</em>. In other words, if <code>a</code> is where you're looking,

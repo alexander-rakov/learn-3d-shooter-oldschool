@@ -74,7 +74,7 @@ to 255, so no opaque pixel is ever 0. For each sprite we also store the first an
 contains anything (<code>img.left</code>, <code>img.right</code>), and only loop over the screen columns
 in between. The empty margins of a lamp or a barrel cost nothing.</p>
 
-<h2>Behind walls: a depth buffer one row tall</h2>
+<h2 id="behind-walls-a-depth-buffer-one-row-tall">Behind walls: a depth buffer one row tall</h2>
 <p>A sprite behind a wall must not be drawn over it. A general 3D renderer keeps a depth value for
 every pixel. We can get away with one per <em>column</em>, because the wall pass draws exactly one
 wall slice per column, and the whole slice is at one depth. So while drawing walls we keep</p>
@@ -91,7 +91,7 @@ depth, and so is <code>v</code>. If we had stored the Euclidean distance to the 
 be too large towards the screen edges, and sprites just behind a wall would poke through it at the
 sides of the view.</p>
 
-<h2>In front of each other: the painter's algorithm</h2>
+<h2 id="in-front-of-each-other-the-painters-algorithm">In front of each other: the painter's algorithm</h2>
 <p>The depth buffer only knows about walls. Sprites don't write to it, so when two sprites overlap on
 screen, the one drawn last wins. The fix is the oldest one in graphics: sort them by depth and draw
 the farthest first, the way a painter paints the background before the foreground.</p>

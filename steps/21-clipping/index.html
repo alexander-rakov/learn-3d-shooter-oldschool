@@ -21,16 +21,22 @@ view: near plane, left, right, top and bottom. All five cuts are the same operat
 front of a plane”, and we'll use that one operation in nearly every step that follows.</p>
 
 <h2>A plane is a direction and a distance</h2>
-<p>Step 15 asked which side of a <em>line</em> a point is on. In 3D the thing with two sides is a
+<p><a href="../15-polygons/index.html#which-sector-am-i-in">Step 15</a> asked which side of a <em>line</em> a point is on. In 3D the thing with two sides is a
 <strong>plane</strong>, a flat surface that goes on for ever. The handiest way to write one down is
 with its <strong>normal</strong> <code>n</code>, a unit vector sticking straight out of it, and a number
 <code>d</code>, how far the plane is from the origin along that normal. A point <code>p</code> is on the
 plane when</p>
 <p class="math">n · p = d</p>
-<p>This is step 1's projection. Every point of the plane reaches equally far along
+<aside class="recap">
+<p><a href="../15-polygons/index.html#which-sector-am-i-in">Step 15: From grids to polygons</a>. To find out which room you were in, we asked of a wall: is this point in front of the line or behind it? The answer was the sign of one number, and the size of that number grew with the distance from the line. A plane gives us the same kind of number.</p>
+</aside>
+<p>This is <a href="../01-vectors/index.html#3-the-dot-product-how-much-of-a-is-along-b">step 1</a>'s projection. Every point of the plane reaches equally far along
 <code>n</code>. And if a point isn't on the plane, the difference tells us exactly how far off it is, and on
 which side:</p>
 <pre><code>function distance(plane, p) { return dot(plane.n, p) - plane.d; }   // &gt; 0: in front, &lt; 0: behind</code></pre>
+<aside class="recap">
+<p><a href="../01-vectors/index.html#3-the-dot-product-how-much-of-a-is-along-b">Step 1: Vectors and coordinates</a>. If <code>n</code> has length 1, <code>n · p</code> is how far <code>p</code> reaches along <code>n</code>, like the length of its shadow on that arrow. Above, we compare that length with <code>d</code>.</p>
+</aside>
 <p>One dot product and one subtraction. It's hard to overstate how much of Quake is this line.</p>
 
 <h2>The cross product</h2>
@@ -43,26 +49,32 @@ it, so we need a vector at right angles to both. That's the <strong>cross produc
     a[0] * b[1] - a[1] * b[0],     // step 15's 2D cross product
   ];
 }</code></pre>
-<p>Look at the last line. It's the <code>cross</code> from step 15, whose sign said whether <code>b</code>
+<p>Look at the last line. It's the <code>cross</code> from <a href="../15-polygons/index.html#which-sector-am-i-in">step 15</a>, whose sign said whether <code>b</code>
 was to the right or left of <code>a</code> on the map. The other two lines are the same formula as seen along
 the <code>x</code> and the <code>y</code> axis. To check that the result really is perpendicular, take its
 dot product with <code>a</code>: every term appears twice, once with plus and once with minus, and it
 all cancels to 0.</p>
+<aside class="recap">
+<p><a href="../15-polygons/index.html#which-sector-am-i-in">Step 15: From grids to polygons</a>. On the flat map, the cross product was a single number, <code>a.x*b.y − a.y*b.x</code>. Positive meant <code>b</code> was to the right of <code>a</code>. In 3D it's a whole vector, and that number is its z.</p>
+</aside>
 <p>There are two directions at right angles to a surface, so the order of the points decides which one we get.
-Part 4's rule carries over: list a polygon's corners <strong>clockwise as seen from its
+<a href="../15-polygons/index.html">Part 4</a>'s rule carries over: list a polygon's corners <strong>clockwise as seen from its
 front</strong>, and <code>cross(b − a, c − a)</code> points towards the viewer. Scale it to length 1 and
 that's <code>n</code>. <code>d</code> is <code>n · a</code>, for any corner <code>a</code>.</p>
+<aside class="recap">
+<p><a href="../15-polygons/index.html#writing-it-down">Step 15: From grids to polygons</a>. We listed each room's corners clockwise on the map, so that the room was always on the right of its walls. That's how the code knew which side of a wall is the front. The order of the corners does that job here too.</p>
+</aside>
 <p>That gives us back-face culling again, for free: we see a polygon's front only if the eye is in front of its
 plane, <code>distance(plane, eye) &gt; 0</code>.</p>
 
-<h2>Cutting a polygon with a plane</h2>
+<h2 id="cutting-a-polygon-with-a-plane">Cutting a polygon with a plane</h2>
 <p>Walk round the polygon's edges, keeping an eye on the signed distance of each corner:</p>
 <ul>
   <li>Keep every corner in front of the plane.</li>
   <li>Wherever an edge goes from one side to the other, add a new corner where it crosses.</li>
 </ul>
 <p>The distance changes evenly along an edge, from <code>da</code> to <code>db</code>, so it reaches 0 at the
-fraction <code>da / (da − db)</code> of the way. That's step 16's <code>f</code>, without assuming anything
+fraction <code>da / (da − db)</code> of the way. That's <a href="../16-wall-segments/index.html#clipping-at-the-near-plane">step 16</a>'s <code>f</code>, without assuming anything
 about the plane.</p>
 <pre><code>function clipPolygon(points, plane) {
   const out = [];
@@ -75,6 +87,9 @@ about the plane.</p>
   }
   return out;
 }</code></pre>
+<aside class="recap">
+<p><a href="../16-wall-segments/index.html#clipping-at-the-near-plane">Step 16: Projecting wall segments</a>. When a wall ran past the eye, we cut it at the near plane, and <code>f</code> was how far along the wall the cut lay: 0 at one end, 1 at the other. It came from the depths of the two ends. Here it comes from their distances to the plane.</p>
+</aside>
 <p>This is the <strong>Sutherland–Hodgman</strong> algorithm, from 1974. A convex polygon stays convex when you cut
 it, gains at most one corner, and keeps its clockwise order. So the output can go straight into the next
 cut.</p>
@@ -87,15 +102,18 @@ cut.</p>
   is what <code>clipPolygon</code> returns, with new corners in white.</figcaption>
 </figure>
 
-<h2>The view frustum</h2>
+<h2 id="the-view-frustum">The view frustum</h2>
 <p>What can the camera see? Everything inside a pyramid that starts at the eye and passes through the four
 edges of the screen, minus the tip, cut off by the near plane. That shape is called the
 <strong>view frustum</strong>, and it's exactly the set of points in front of five planes.</p>
-<p>Take the left edge of the screen. From step 20, a point is to the right of it when
+<p>Take the left edge of the screen. From <a href="../20-camera3d/index.html#camera-space-without-inverting-anything">step 20</a>, a point is to the right of it when
 <code>u / v ≥ −tan(FOV/2)</code>. For points ahead of us that's the same as
 <code>u + tan·v ≥ 0</code>. And since <code>u</code> and <code>v</code> are dot products with
 <code>right</code> and <code>fwd</code>, so is the whole left-hand side:</p>
 <p class="math">(right + tan·fwd) · (q − pos) ≥ 0</p>
+<aside class="recap">
+<p><a href="../20-camera3d/index.html#camera-space-without-inverting-anything">Step 20: A camera that looks up</a>. <code>u</code> is how far a point is to the right of the eye, <code>w</code> how far above it, and <code>v</code> how far ahead. Each is a dot product with one of the camera's axes, <code>right</code>, <code>up</code> and <code>fwd</code>. <code>u / v</code> tells you where the point lands across the screen.</p>
+</aside>
 <p>So <code>right + tan·fwd</code>, scaled to length 1, is the normal of the left plane, and since the plane goes
 through the eye, <code>d = n · pos</code>. The other three are the same with signs and axes changed.</p>
 <pre><code>const through = (n) =&gt; { n = normalize(n); return makePlane(n, dot(n, pos)); };
@@ -125,7 +143,7 @@ never has to check whether it's inside the picture.</p>
   <div class="readout" id="f-readout"></div>
   <figcaption>Left: what the camera sees. Right: the same scene from outside (drag to walk round it), with the
   frustum in yellow. Solid pieces survive the clipping, thin outlines are what was cut away. Click the left view
-  and fly as in step 20.</figcaption>
+  and fly: <kbd>W</kbd> <kbd>S</kbd> <kbd>A</kbd> <kbd>D</kbd> to move, <kbd>E</kbd> <kbd>Q</kbd> to rise and sink, arrow keys to look.</figcaption>
 </figure>
 
 <div class="try">
@@ -146,10 +164,13 @@ points that come out extremely close to the eye have their depth clamped to a sm
 <p>As the name says, Quake works on <em>edges</em>, not whole polygons. Nearly every edge in a level is
 shared by two polygons, so Quake remembers what it worked out for an edge and reuses it when the
 neighbour comes along. Clipping and projecting were expensive enough on a Pentium for that to matter. We'll
-work with edges in step 28.</p>
-<p>Before clipping anything, Quake tests whole branches of its BSP tree against the same planes, using bounding
+work with edges in <a href="../28-edges/index.html#edges-not-polygons">step 28</a>.</p>
+<p>Before clipping anything, Quake tests whole branches of its <strong>BSP tree</strong> (binary space partitioning tree) against the same planes, using bounding
 boxes. A box that's entirely behind one plane is skipped with everything in it, and a box that's entirely in front
-of a plane doesn't need to be cut by it. We'll do the first of those in step 24.</p>
+of a plane doesn't need to be cut by it. We'll do the first of those in <a href="../24-brushes/index.html#a-level">step 24</a>.</p>
+<aside class="recap">
+<p><a href="../18-bsp/index.html#one-line-splits-the-world">Step 18: BSP trees</a>. A <strong>BSP tree</strong> (binary space partitioning) is a level cut in two, then each half cut in two again, and so on, with every cut written down in a tree. A “branch” is one of those halves with everything in it. Doom used it to draw walls from near to far. We build one for 3D in step 24.</p>
+</aside>
 </aside>
 
 <h2>Next</h2>

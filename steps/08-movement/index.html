@@ -40,7 +40,7 @@ const len = Math.hypot(mx, my);   // forward + strafe together would be √2 fas
 const step = MOVE_SPEED * run * dt / len;   // …so divide it back to speed 1
 tryMove(map, p, mx * step, my * step, radius);</code></pre>
 
-<h2>Collision with a grid</h2>
+<h2 id="collision-with-a-grid">Collision with a grid</h2>
 <p>Treat the player as a small square of half-size <code>r</code> (0.3 cells here). A position is
 legal if that square doesn't overlap any wall cell. Because walls are whole cells, we only need to
 check the few cells the square's corners fall into:</p>
@@ -57,7 +57,7 @@ check the few cells the square's corners fall into:</p>
 few giant pixels, and the near side of the camera plane could even poke through. Keeping a little
 distance avoids all that.</p>
 
-<h3>Sliding along walls</h3>
+<h3 id="sliding-along-walls">Sliding along walls</h3>
 <p>The simplest response to a blocked move is to not move. Try that (untick “slide” below) and walk
 diagonally into a wall: you stop dead, which feels terrible. The fix is to try the two axes
 <strong>separately</strong>:</p>

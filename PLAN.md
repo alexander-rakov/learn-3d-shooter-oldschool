@@ -99,6 +99,9 @@ Decisions made along the way:
 - **Collision** got its own step (25), using hulls made by the same compiler.
 - **The PVS** uses the real portal-flow algorithm rather than sampling: it takes about 0.1 s for our level.
 - **Textures** are stored row by row (Parts 2–4 store columns), and are true colour until step 26.
+- **References to earlier steps** link to the exact section, and a short “Remind me” box
+  (`aside.recap`) right after the paragraph says what's needed from it there. Abbreviations are spelled out
+  on every page that leans on them.
 - **Left out:** alias models, particles, water, networking (mentioned in step 28's wrap-up), merging of
   faces, mipmaps.
 

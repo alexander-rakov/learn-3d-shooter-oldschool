@@ -20,11 +20,14 @@
 order it drew things. The blunt alternative is to remember, for every pixel, how far away the thing drawn
 there is. It takes two extra lines in the inner loop, and it always works.</p>
 
-<h2>The painter's problem</h2>
-<p>Step 11 drew sprites far to near, so that near ones painted over far ones. It's called the
+<h2 id="the-painters-problem">The painter's problem</h2>
+<p><a href="../11-sprites/index.html#in-front-of-each-other-the-painters-algorithm">Step 11</a> drew sprites far to near, so that near ones painted over far ones. It's called the
 <strong>painter's algorithm</strong>, and it needs one thing: an order. Sprites have one, because each
 has a single depth. A polygon doesn't. It covers a range of depths, and two polygons can overlap in ways that have
 no order at all:</p>
+<aside class="recap">
+<p><a href="../11-sprites/index.html#in-front-of-each-other-the-painters-algorithm">Step 11: Sprites</a>. Sprites are the flat pictures we used for robots, lamps and barrels. We sorted them by depth and drew the farthest first, the way a painter paints the background before the foreground.</p>
+</aside>
 <ul>
   <li>They can <strong>pass through</strong> each other. Each is in front in one half.</li>
   <li>They can <strong>overlap in a circle</strong>: A over B, B over C, and C over A.</li>
@@ -32,10 +35,14 @@ no order at all:</p>
 <p>Sorting by the distance to each polygon's middle goes wrong even in simple cases, such as a small box
 standing on a big floor whose middle happens to be nearer than the box.</p>
 
-<h2>A depth for every pixel</h2>
-<p>Step 11 also had a depth buffer, one number per screen column, and step 16 used it for walls. One
+<h2 id="a-depth-for-every-pixel">A depth for every pixel</h2>
+<p><a href="../11-sprites/index.html#behind-walls-a-depth-buffer-one-row-tall">Step 11</a> also had a depth buffer, one number per screen column, and <a href="../16-wall-segments/index.html#which-wall-wins-a-column">step 16</a> used it for walls. One
 number was enough because a wall filled its whole column. Now every pixel can be at a
 different depth, so every pixel gets its own number. That's the <strong>z-buffer</strong>.</p>
+<aside class="recap">
+<p><a href="../11-sprites/index.html#behind-walls-a-depth-buffer-one-row-tall">Step 11: Sprites</a>. To hide a robot behind a wall, we noted the wall's depth for each of the 320 screen columns, and drew a column of the robot only where the robot was nearer.</p>
+<p><a href="../16-wall-segments/index.html#which-wall-wins-a-column">Step 16: Projecting wall segments</a>. Then walls used the same 320 numbers among themselves: draw this wall's column only if nothing nearer is there already.</p>
+</aside>
 <p>Before drawing a pixel, compare its depth with the one stored there. If something nearer has already
 been drawn, skip it. Otherwise draw it, and store the new depth.</p>
 <p>And we don't need to work out the depth. The span loop is already stepping <code>1/v</code>, which is
@@ -46,6 +53,9 @@ means nearer. An empty z-buffer is filled with 0, which stands for infinitely fa
   pixels[i] = dim(tex[((t &amp; 63) &lt;&lt; 6) | (s &amp; 63)], light);
 }
 s += ds; t += dt; z += g.izX;</code></pre>
+<aside class="recap">
+<p><a href="../22-texturing/index.html#1-v-is-linear-on-any-plane">Step 22: Filling and texturing polygons</a>. <code>v</code> is depth, how far ahead of the eye a point is. The texture mapper steps <code>1/v</code> along each row of pixels, because it changes by the same amount from pixel to pixel, and <code>v</code> itself doesn't.</p>
+</aside>
 <p>Nothing else changes. Polygons can come in any order and pass through each other, and the line where
 they meet comes out exactly, because each pixel is decided on its own.</p>
 
@@ -80,7 +90,7 @@ they meet comes out exactly, because each pixel is decided on its own.</p>
 </ul>
 </div>
 
-<h2>What it costs</h2>
+<h2 id="what-it-costs">What it costs</h2>
 <p>The catch is in the readout. Every pixel of every polygon that faces us and is on screen has to be looked at, even
 if it's hidden behind ten others. That repeated work is called <strong>overdraw</strong>. Here it's modest. In a level with
 dozens of rooms behind each other, it would be dreadful. The z-buffer decides correctly who's in front, but only after
@@ -94,7 +104,7 @@ what can't be seen at all. The next steps bring the other two.</p>
 <p>For the level itself, Quake decided the z-buffer cost too much. At 320 × 200, checking and
 updating a 16-bit depth for every pixel, several times over, was time a Pentium didn't have. It finds the visible
 surfaces with edges instead, before drawing anything, so every pixel of the world is drawn exactly once. That's
-step 28.</p>
+<a href="../28-edges/index.html#edges-not-polygons">step 28</a>.</p>
 <p>But monsters, weapons and items don't fit into that scheme. They're made of hundreds of tiny
 triangles, and they move. So Quake does both. As it draws the world's spans, it also <em>writes</em>
 their depths into the z-buffer without ever reading it (<code>D_DrawZSpans</code>). Then it draws the models with a normal
@@ -106,8 +116,11 @@ threw away the edge sorting and used it for everything, as nearly every game has
 
 <h2>Next</h2>
 <p>We can draw any set of polygons. But typing them in by hand, corner by corner, all clockwise, is no way to build a
-level. Quake's levels were made of solid blocks, and a compiler turned those into polygons and into a BSP tree that knows what's
+level. Quake's levels were made of solid blocks, and a compiler turned those into polygons and into a BSP tree (binary space partitioning, <a href="../18-bsp/index.html#one-line-splits-the-world">step 18</a>) that knows what's
 solid and what's in front.</p>
+<aside class="recap">
+<p><a href="../18-bsp/index.html#one-line-splits-the-world">Step 18: BSP trees</a>. <strong>BSP</strong> stands for binary space partitioning: cut the level in two, cut each half in two, and keep going, writing the cuts down as a tree. In Doom the cuts were lines on the map, and the tree told us which walls are nearer without any sorting. Next we do it with planes.</p>
+</aside>
 </article>
 
 <nav class="steps-nav bottom">

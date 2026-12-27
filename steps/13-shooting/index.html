@@ -60,7 +60,7 @@ else               damage = rnd() / 6;</code></pre>
 <p>A robot has 25 hit points, so up close one shot usually does it, and from across a room it takes
 two or three, plus the misses.</p>
 
-<h2>Eyes: line of sight</h2>
+<h2 id="eyes-line-of-sight">Eyes: line of sight</h2>
 <p>Can a robot see you? Draw a line from it to you and check nothing solid is in the way. That's a ray
 cast, and <code>castRay</code> already handles walls and doors. The trick is the direction: cast from
 the robot with direction <code>b − a</code>, the vector from robot to player, not a unit vector.
@@ -75,7 +75,7 @@ from behind and it won't notice you, until you make a noise.</p>
 <p>Once it notices you, it doesn't react instantly: a random reaction time of 0.15–0.65 seconds is
 your window to shoot first.</p>
 
-<h2>Ears: sound goes through open doors</h2>
+<h2 id="ears-sound-goes-through-open-doors">Ears: sound goes through open doors</h2>
 <p>When you fire, every robot that could hear it wakes up. Sound travels across open floor and through
 doors that aren't fully shut, but not through walls or closed doors. Finding everywhere it reaches is a
 <em>flood fill</em>, the paint bucket of a paint program: start at the player's cell, and keep spreading

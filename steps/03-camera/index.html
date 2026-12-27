@@ -21,7 +21,7 @@ which direction each of those rays goes, and builds the 2 × 2 matrix that conve
 coordinates and the camera's own coordinates. That matrix comes back for floors (step 10) and
 sprites (Part 3).</p>
 
-<h2>Two vectors make a camera</h2>
+<h2 id="two-vectors-make-a-camera">Two vectors make a camera</h2>
 <p>The camera is described by three things:</p>
 <ul>
   <li><strong>pos</strong>: where the eye is.</li>
@@ -63,7 +63,7 @@ and the FOV stays the same:</p>
 <p>This is why many raycasters (including ours) store the camera as two vectors instead of an
 angle: no trigonometry is needed per frame, just one rotation when you press a key.</p>
 
-<h2>Camera space</h2>
+<h2 id="camera-space">Camera space</h2>
 <p>The other direction is just as important: given a point <code>q</code> in the world (an
 enemy, a lamp, the corner of a wall), where does it appear on screen?</p>
 <p>The trick is to describe <code>q</code> in the camera's own coordinates. Use <code>p</code> and
@@ -89,7 +89,7 @@ const v = invDet * (-planeY * rx + planeX * ry); // depth</code></pre>
 and <code>u = (q − pos)·p / |p|²</code>, which are dot products, as in step 1. The general inverse is
 worth knowing because it still works if you ever skew the camera.)</p>
 
-<h3>Perspective in one division</h3>
+<h3 id="perspective-in-one-division">Perspective in one division</h3>
 <p>Now the projection. The ray through column <code>c</code> is <code>d + c·p</code>. In camera
 coordinates that's the set of points where <code>u / v = c</code>. So a point with camera
 coordinates <code>(u, v)</code> lands on</p>

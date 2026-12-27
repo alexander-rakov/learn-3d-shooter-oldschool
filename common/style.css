@@ -141,6 +141,27 @@ aside.note {
   margin: 1.5rem 0;
 }
 
+/* "Remind me": what an earlier step was about, right where it's needed */
+aside.recap {
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--link);
+  border-radius: 0 6px 6px 0;
+  background: var(--demo-bg);
+  padding: 0.1rem 1rem;
+  margin: 1.2rem 0;
+  font: 0.9rem/1.5 system-ui, sans-serif;
+}
+aside.recap::before {
+  content: "Remind me";
+  display: block;
+  font-weight: 700;
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin: 0.6rem 0 -0.35rem;
+}
+aside.recap p { margin: 0.6rem 0; }
+aside.recap a { font-weight: 600; }
+
 /* Interactive demos */
 figure.demo {
   margin: 1.8rem 0;

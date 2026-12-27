@@ -16,11 +16,15 @@
 <article>
 <p class="kicker">Part 5 · Step 22</p>
 <h1>Filling and texturing polygons</h1>
-<p class="lede">A clipped polygon goes in, textured pixels come out. Step 16 showed that one over depth is linear
+<p class="lede">A clipped polygon goes in, textured pixels come out. <a href="../16-wall-segments/index.html#filling-in-the-columns-correctly">Step 16</a> showed that one over depth is linear
 across a wall. It turns out to be linear across any flat surface, in both screen directions, and that
 gives us a texture mapper in about fifty lines. Then we'll make it cheaper, the way Quake did.</p>
 
-<h2>Which pixels?</h2>
+<aside class="recap">
+<p><a href="../16-wall-segments/index.html#filling-in-the-columns-correctly">Step 16: Projecting wall segments</a>. Going across the screen in equal steps, depth doesn't change evenly along a slanted wall, but <em>one over depth</em> does. So we stepped 1/depth from column to column and divided to get the depth back. That kept the bricks from swimming.</p>
+</aside>
+
+<h2 id="which-pixels">Which pixels?</h2>
 <p>After clipping and projecting, we have a convex polygon on the screen, its corners clockwise. We fill it
 row by row. In each row a convex polygon covers one unbroken run of pixels, a <em>span</em>, so all we
 need is where each span starts and ends.</p>
@@ -41,7 +45,7 @@ excluded, this gives every pixel along a shared edge to exactly one of the two p
   no pixel along the shared edge is missed.</figcaption>
 </figure>
 
-<h2>Texture coordinates from a dot product</h2>
+<h2 id="texture-coordinates-from-a-dot-product">Texture coordinates from a dot product</h2>
 <p>In the raycaster, the texture column was “how far along the wall”. For a polygon at any angle we need two
 such numbers, <code>s</code> and <code>t</code>. Quake's answer: each surface has two <strong>texture
 axes</strong>, and</p>
@@ -53,10 +57,13 @@ the axis the normal is closest to, and project the texture straight along it. A 
 walls and floors line up by themselves, because they're all cut from the same grid. A slope gets a
 slightly stretched texture, which looks fine.</p>
 
-<h2>1/v is linear on any plane</h2>
-<p>Step 16 derived this for a wall seen from above. In 3D the derivation is even shorter. Every pixel has a ray
+<h2 id="1-v-is-linear-on-any-plane">1/v is linear on any plane</h2>
+<p><a href="../16-wall-segments/index.html#filling-in-the-columns-correctly">Step 16</a> derived this for a wall seen from above. In 3D the derivation is even shorter. Every pixel has a ray
 through it, which in camera space is</p>
 <p class="math">ray = (x′, y′, 1) &nbsp;&nbsp;with&nbsp;&nbsp; x′ = (x − W/2) / f, &nbsp; y′ = (H/2 − y) / f</p>
+<aside class="recap">
+<p><a href="../20-camera3d/index.html#camera-space-without-inverting-anything">Step 20: A camera that looks up</a>. In camera space a point is <code>(u, w, v)</code>: how far right, how far up and how far ahead of the eye. The ray above is the point you see through a pixel at <code>v = 1</code>. Multiply by <code>v</code> to reach any other depth.</p>
+</aside>
 <p>and the point we see through that pixel is <code>v · ray</code>, for some depth <code>v</code>. (Its third
 coordinate is <code>v</code>, as it should be.) That point lies on the polygon's plane. Writing the plane
 in camera space as <code>n · p = D</code>, with <code>D</code> measured from the eye:</p>
@@ -75,17 +82,24 @@ for (let x = x0; x &lt; x1; x++) {
   pixels[i++] = tex[((t &amp; 63) &lt;&lt; 6) | (s &amp; 63)];
   iz += g.izX; sz += g.szX; tz += g.tzX;
 }</code></pre>
-<p><code>& 63</code> wraps the texture, as in step 10. The textures are Part 2's, but now stored row by row
+<p><code>& 63</code> wraps the texture, as in <a href="../10-floor-ceiling/index.html#linear-along-the-row">step 10</a>. The textures are <a href="../06-projection/index.html">Part 2</a>'s, but now stored row by row
 instead of column by column, because we read them along rows.</p>
+<aside class="recap">
+<p><a href="../10-floor-ceiling/index.html#linear-along-the-row">Step 10: Floor and ceiling casting</a>. Textures are 64 texels wide, and <code>& 63</code> keeps only the last six bits of a number, so 64 becomes 0 again and the texture repeats. That's how one tile covered a whole floor.</p>
+<p><a href="../09-wall-textures/index.html#making-bricks-out-of-maths">Step 9: Textured walls</a>. The textures themselves were made by code: small programs that decide, texel by texel, whether it's brick or mortar.</p>
+</aside>
 
 <h2>One division every 16 pixels</h2>
 <p>That loop has a division in it for every pixel. We don't notice, but in 1996 a division took as long as a dozen
 or more other operations. Wolfenstein and Doom avoided it because they never drew a run
 of pixels at varying depth. A tilted polygon gives us no such run.</p>
 <p>Leaving the division out, and stepping <code>s</code> and <code>t</code> themselves in a straight line, is the
-<em>affine</em> mapping of step 16. It's visibly wrong. But it's only badly wrong over long
+<em>affine</em> mapping of <a href="../16-wall-segments/index.html#filling-in-the-columns-correctly">step 16</a>. It's visibly wrong. But it's only badly wrong over long
 distances. Over a few pixels, a straight line is an excellent approximation of nearly any smooth curve. So: compute
 the exact <code>s</code> and <code>t</code> every 16 pixels, and go in a straight line in between.</p>
+<aside class="recap">
+<p><a href="../16-wall-segments/index.html#filling-in-the-columns-correctly">Step 16: Projecting wall segments</a>. That demo had an <em>affine texture</em> box. It stepped along the wall evenly from column to column, as if depth didn't matter. The bricks bunched up at one end and swam as you moved, as on the first PlayStation.</p>
+</aside>
 
 <figure class="demo">
   <canvas class="pixels" id="w-view" width="320" height="200"></canvas>
@@ -107,7 +121,10 @@ the exact <code>s</code> and <code>t</code> every 16 pixels, and go in a straigh
 <h2>A room</h2>
 <p>We still have no way of telling what's in front of what. But one kind of place doesn't need it: the inside of a
 <em>convex</em> room. No wall can hide another, so after back-face culling and clipping, every pixel belongs to exactly
-one polygon. Step 17's portal renderer used the same fact about convex sectors.</p>
+one polygon. <a href="../17-heights/index.html#the-catch-convex-sectors-only">Step 17</a>'s portal renderer used the same fact about convex sectors.</p>
+<aside class="recap">
+<p><a href="../17-heights/index.html#the-catch-convex-sectors-only">Step 17: Variable heights</a>. Convex means without dents: from any spot in the room you can see every other. Step 17 drew one sector, then whatever showed through its openings. It could draw a sector's walls in any order, because in a convex one they never hide each other.</p>
+</aside>
 
 <figure class="demo">
   <div class="game" id="g-game">

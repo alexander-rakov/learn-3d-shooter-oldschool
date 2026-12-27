@@ -44,7 +44,7 @@ ways to be invisible:</p>
   <li><strong>Off to the side.</strong> <code>x2 ≤ 0</code> or <code>x1 ≥ W</code>.</li>
 </ul>
 
-<h2>Clipping at the near plane</h2>
+<h2 id="clipping-at-the-near-plane">Clipping at the near plane</h2>
 <p>The interesting case is a wall that runs from in front of us to behind us, like the wall beside you
 in a corridor. The end behind us has a negative <code>v</code>, and dividing by it flips it to the
 wrong side of the screen. An end with <code>v</code> close to 0 lands at an enormous <code>x</code>.
@@ -75,7 +75,7 @@ renderer since has handled “behind the camera”: clip first, then divide.</p>
   a column.</figcaption>
 </figure>
 
-<h2>Filling in the columns, correctly</h2>
+<h2 id="filling-in-the-columns-correctly">Filling in the columns, correctly</h2>
 <p>Between <code>x1</code> and <code>x2</code>, each column needs two things: the wall's depth there,
 for its height, and how far along the wall it is, for the texture column. We know both at the two
 ends. It's tempting to blend linearly between them across the screen, but that's wrong. Equal steps
@@ -108,7 +108,7 @@ the wall long and turn it away from you: the bricks bunch up at the near end and
 one, and they swim as the wall moves. Early 3D hardware such as the original PlayStation did exactly
 this, which is why its textures wobble.</p>
 
-<h2>Which wall wins a column?</h2>
+<h2 id="which-wall-wins-a-column">Which wall wins a column?</h2>
 <p>Ray casting answered that for free: the first wall the ray hits. Now walls are drawn one at a
 time, in whatever order the map lists them, and several can cover the same column. For now we use the
 one-row depth buffer from step 11. Each column remembers the depth of the wall drawn there, and

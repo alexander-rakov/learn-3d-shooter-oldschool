@@ -90,7 +90,7 @@ works. But going down a column instead of along a row, nothing is constant from 
 next: it's a division per pixel. That's the price of drawing floors in the wrong direction, and step
 19 shows how Doom avoids it.</p>
 
-<h2>Near to far: portals</h2>
+<h2 id="near-to-far-portals">Near to far: portals</h2>
 <p>Here is one way to get the near-to-far order. Start in the sector the player is standing in and
 draw all of its segs we can see. Each two-sided seg is a <em>portal</em>, a window into the next
 sector, covering columns <code>a</code> to <code>b</code>. After the sector's own walls are done, go
@@ -142,7 +142,7 @@ through it.</p>
 </ul>
 </div>
 
-<h2>The catch: convex sectors only</h2>
+<h2 id="the-catch-convex-sectors-only">The catch: convex sectors only</h2>
 <p>Within one sector, segs are drawn in the order they're listed. Nothing sorts them. That's fine if no
 seg of a sector can ever hide another seg of the same sector, and that's exactly what being
 <em>convex</em> means: from any point inside, you can see every wall in full. Looking out from inside a
@@ -157,7 +157,7 @@ are portals with no walls.</p>
 think about it. That is the job of the next step's BSP tree: it does the splitting automatically, at
 build time, and it gives the drawing order for free.</p>
 
-<h2>Moving between heights</h2>
+<h2 id="moving-between-heights">Moving between heights</h2>
 <p>Collision gets a rule for two-sided lines. The opening between two sectors runs from the higher
 floor to the lower ceiling. You can pass if it's at least <code>PLAYER_HEIGHT</code> (0.7) tall and
 its bottom is at most <code>MAX_STEP</code> (0.375) above the floor you're standing on:</p>

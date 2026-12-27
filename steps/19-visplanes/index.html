@@ -67,13 +67,13 @@ draws one span, and it's step 10's row loop with one change: the row's distance 
 the surface is above or below the eye.</p>
 <p class="math">rowDist = |eyeZ − height| · projScale / |y + 0.5 − horizon|</p>
 
-<h2>Light</h2>
+<h2 id="light">Light</h2>
 <p>Doom's sectors each have a <em>light level</em> from 0 to 255. On top of that, light fades with
 distance, so a dark room's far end disappears into gloom while the walls next to you are still clear.
 In a bright room, light 255, nothing fades at all. This is the famous Doom atmosphere, and it costs
 almost nothing, thanks to two old tricks.</p>
 
-<h3>256 colours and a COLORMAP</h3>
+<h3 id="256-colours-and-a-colormap">256 colours and a COLORMAP</h3>
 <p>Doom ran in VGA mode 13h, where each pixel is one byte: not a colour, but an index into a
 <em>palette</em> of 256 colours. Textures are stored the same way, as palette indices. Darkening a
 texel can't be done by multiplying, because there's no colour to multiply, only an index. Instead

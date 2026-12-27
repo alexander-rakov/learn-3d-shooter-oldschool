@@ -18,34 +18,47 @@
 <h1>A camera that looks up</h1>
 <p class="lede">Everything so far has been a map with heights attached. From here on the world has three
 equal dimensions, and the camera can look up and down. That takes a third axis, a 3 × 3 matrix instead
-of a 2 × 2 one, and very little else: the projection is step 3's, done twice.</p>
+of a 2 × 2 one, and very little else: the projection is <a href="../03-camera/index.html#perspective-in-one-division">step 3</a>'s, done twice.</p>
+
+<aside class="recap">
+<p><a href="../03-camera/index.html#perspective-in-one-division">Step 3: The camera</a>. Projection means finding where on the screen a point lands. Divide how far the point is to the side by how far it is ahead of you. Twice as far away, half as far from the middle. On this page we do the same division once more, for how far it is up.</p>
+</aside>
 
 <h2>What Doom couldn't do</h2>
-<p>Look back at what Part 4 relied on. Every wall was vertical, so a wall column had one depth. Every
+<p>Look back at what <a href="../15-polygons/index.html">Part 4</a> relied on. Every wall was vertical, so a wall column had one depth. Every
 floor was horizontal, so a floor row had one depth. Every spot on the map had one floor and one ceiling,
 so there was never a room above a room. And you could never tilt your head, because then walls and floors
 would stop lining up with columns and rows. Quake (1996) dropped all four rules at once. A level is
 flat polygons, at any angle, anywhere, seen from any direction. That's what
 Part 5 builds, and at the end you'll walk over a bridge and then under it.</p>
+<aside class="recap">
+<p><a href="../15-polygons/index.html#a-level-is-a-2d-drawing">Step 15: From grids to polygons</a>. Part 4 (steps 15 to 19) drew levels the way Doom did. A level was a flat map of walls at any angle. They enclosed areas called sectors, and each sector had one floor height and one ceiling height.</p>
+</aside>
 
 <h2>Three coordinates</h2>
-<p>We keep Part 4's map, <code>x</code> to the right and <code>y</code> down the page, and make its
+<p>We keep <a href="../15-polygons/index.html">Part 4</a>'s map, <code>x</code> to the right and <code>y</code> down the page, and make its
 heights the third coordinate: <code>z</code> points up. A point or a vector is now
-<code>[x, y, z]</code>, and nearly everything from step 1 works with one more term:</p>
+<code>[x, y, z]</code>, and nearly everything from <a href="../01-vectors/index.html#points-and-vectors">step 1</a> works with one more term:</p>
 <pre><code>function add(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
 function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }</code></pre>
+<aside class="recap">
+<p><a href="../01-vectors/index.html#points-and-vectors">Step 1: Vectors and coordinates</a>. A point is a place, a vector is an arrow from one place to another. You add two vectors by adding their parts. The dot product multiplies matching parts and sums them up: <code>a.x*b.x + a.y*b.y</code>. Above, that sum gets a third term, for z.</p>
+</aside>
 <p>The dot product still means the same thing: <code>a · b</code> is
 <code>|a|·|b|·cos θ</code>, and if <code>b</code> has length 1, it's how far <code>a</code> reaches
 along <code>b</code>. That second meaning does all the work on this page.</p>
 
 <h2>Two angles, three axes</h2>
-<p>Step 3's camera was a direction <code>d</code> and a vector <code>p</code> to its right. Now it
+<p><a href="../03-camera/index.html#two-vectors-make-a-camera">Step 3</a>'s camera was a direction <code>d</code> and a vector <code>p</code> to its right. Now it
 needs one more, for up. We call them <code>fwd</code>, <code>right</code> and <code>up</code>. All three
 have length 1, and each is at right angles to the other two.</p>
+<aside class="recap">
+<p><a href="../03-camera/index.html#two-vectors-make-a-camera">Step 3: The camera</a>. <code>d</code> was an arrow pointing where you look, and <code>p</code> an arrow pointing to your right. Between them they fixed the direction of every ray, and turning meant rotating both.</p>
+</aside>
 <p>They come from two angles. <strong>Yaw</strong> is the angle we've always had, turning on the map.
 <strong>Pitch</strong> is how far you look up (positive) or down (negative). Start with
-yaw alone: <code>fwd</code> is <code>(cos yaw, sin yaw, 0)</code> as in step 2, <code>right</code> is its
-<code>perp</code>, and <code>up</code> is straight up. Now tilt. That's a rotation from step 2 again, but
+yaw alone: <code>fwd</code> is <code>(cos yaw, sin yaw, 0)</code> as in <a href="../02-angles/index.html#from-angle-to-direction">step 2</a>, <code>right</code> is its
+<code>perp</code>, and <code>up</code> is straight up. Now tilt. That's a rotation from <a href="../02-angles/index.html#rotating-a-vector">step 2</a> again, but
 in the vertical plane that contains <code>fwd</code> and <code>up</code>: <code>fwd</code> keeps
 <code>cos pitch</code> of its length on the map and gains <code>sin pitch</code> of height, and
 <code>up</code> leans back by the same angle. <code>right</code> is the axis we tilt around, so it
@@ -55,12 +68,24 @@ const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
 cam.fwd   = [cp * cy, cp * sy, sp];
 cam.right = [-sy, cy, 0];                // perp of (cos yaw, sin yaw)
 cam.up    = [-sp * cy, -sp * sy, cp];</code></pre>
+<aside class="recap">
+<p><a href="../02-angles/index.html#from-angle-to-direction">Step 2: Angles, sine, cosine and rotation</a>. An angle θ becomes a direction with <code>(cos θ, sin θ)</code>. To rotate any vector, mix its two parts using the same sine and cosine. That's all the code above does, first for yaw, then for pitch.</p>
+<p><a href="../01-vectors/index.html#bonus-the-perpendicular">Step 1: Vectors and coordinates</a>. <code>perp(a) = (−a.y, a.x)</code> is <code>a</code> turned by 90°. If <code>a</code> is where you look, <code>perp(a)</code> points to your right.</p>
+</aside>
 <p>A third angle, roll, would lean your head sideways. We leave it at zero. We also stop the pitch just
 short of straight up, or you could bend over backwards and see the world upside down.</p>
 
-<h2>Camera space, without inverting anything</h2>
-<p>Given a point <code>q</code> in the world, how far is it to the right of the eye, above it, and in
-front of it? In step 3 that meant inverting the matrix M whose columns were the camera's axes. The
+<h2 id="camera-space-without-inverting-anything">Camera space, without inverting anything</h2>
+<p>Given a point <code>q</code> in the world, where is it as seen from the eye? The answer is three distances, and we'll
+use their names all through Part 5:</p>
+<ul>
+  <li><code>u</code>: how far to the <strong>right</strong> of the eye. Negative means left.</li>
+  <li><code>w</code>: how far <strong>above</strong> the eye. Negative means below.</li>
+  <li><code>v</code>: how far <strong>ahead</strong> of the eye, the depth. Negative means behind.</li>
+</ul>
+<p>Right, up and ahead are the camera's own directions, so all three change when you turn or tilt your head, even if
+<code>q</code> stays put. In code they travel together as <code>[u, w, v]</code>.</p>
+<p>In <a href="../03-camera/index.html#camera-space">step 3</a>, finding them meant inverting the matrix M whose columns were the camera's axes. The
 matrix is 3 × 3 now, but the inverse has become easier. The axes have length 1 and are at right
 angles, so “how far along this axis?” is one dot product:</p>
 <math display="block"><mtable class="mat"><mtr><mtd><mi>u</mi></mtd></mtr><mtr><mtd><mi>w</mi></mtd></mtr><mtr><mtd><mi>v</mi></mtd></mtr></mtable><mo>=</mo><mtable class="mat"><mtr><mtd><msub><mi>right</mi><mi>x</mi></msub></mtd><mtd><msub><mi>right</mi><mi>y</mi></msub></mtd><mtd><msub><mi>right</mi><mi>z</mi></msub></mtd></mtr><mtr><mtd><msub><mi>up</mi><mi>x</mi></msub></mtd><mtd><msub><mi>up</mi><mi>y</mi></msub></mtd><mtd><msub><mi>up</mi><mi>z</mi></msub></mtd></mtr><mtr><mtd><msub><mi>fwd</mi><mi>x</mi></msub></mtd><mtd><msub><mi>fwd</mi><mi>y</mi></msub></mtd><mtd><msub><mi>fwd</mi><mi>z</mi></msub></mtd></mtr></mtable><mo>⋅</mo><mo>(</mo><mrow><mi>q</mi><mo>−</mo><mi>pos</mi></mrow><mo>)</mo></math>
@@ -68,21 +93,27 @@ angles, so “how far along this axis?” is one dot product:</p>
   const r = sub(p, cam.pos);
   return [dot(r, cam.right), dot(r, cam.up), dot(r, cam.fwd)];   // [u, w, v]
 }</code></pre>
+<aside class="recap">
+<p><a href="../03-camera/index.html#camera-space">Step 3: The camera</a>. There were only two numbers to find: <code>u</code>, sideways, and <code>v</code>, ahead. We put the camera's two arrows into a 2 × 2 matrix M, which turns camera coordinates into world ones, and inverted it to go the other way. Here three dot products do that job.</p>
+</aside>
 <p>The axes were the <em>columns</em> of M, and here they are the <em>rows</em>. Swapping rows and columns is
 called transposing, and for any matrix made of perpendicular unit vectors (any pure rotation) the
-transpose <em>is</em> the inverse. We keep the letters from Part 1: <code>v</code> is depth and
-<code>u</code> is sideways, now in plain world units. <code>w</code>, the height above the line of sight,
-is new.</p>
+transpose <em>is</em> the inverse. The letters <code>u</code> and <code>v</code> are <a href="../03-camera/index.html#camera-space">step 3</a>'s, with <code>u</code> now in plain world units. <code>w</code> is
+new, because until now nothing could be above or below the line of sight.</p>
 
 <h2>Projection, twice</h2>
-<p>Step 3 found that a point lands at a screen position proportional to <code>u / v</code>. Heights work the
+<p><a href="../03-camera/index.html#perspective-in-one-division">Step 3</a> found that a point lands at a screen position proportional to <code>u / v</code>. Heights work the
 same way. The only new part is the minus sign, because <code>w</code> grows upwards and screen rows count
 downwards:</p>
 <p class="math">x = W/2 + f · u / v &nbsp;&nbsp;&nbsp;&nbsp; y = H/2 − f · w / v</p>
 <p><code>f</code> is the distance from the eye to the screen, measured in pixels. It sets the field of view:
-<code>f = (W/2) / tan(FOV/2)</code>, the same triangle as in step 3. We use 90° in this part, so on a
-320-pixel screen <code>f</code> is 160. It's also step 6's <code>projScale</code> under
+<code>f = (W/2) / tan(FOV/2)</code>, the same triangle as in <a href="../03-camera/index.html#two-vectors-make-a-camera">step 3</a>. We use 90° in this part, so on a
+320-pixel screen <code>f</code> is 160. It's also <a href="../06-projection/index.html#from-plane-units-to-pixels">step 6</a>'s <code>projScale</code> under
 another name, and since pixels are square, one <code>f</code> serves both directions.</p>
+<aside class="recap">
+<p><a href="../03-camera/index.html#two-vectors-make-a-camera">Step 3: The camera</a>. Eye, middle of the screen and edge of the screen form a right-angled triangle. The angle at the eye is half the field of view, so half the screen's width is <code>tan(FOV/2)</code> times its distance.</p>
+<p><a href="../06-projection/index.html#from-plane-units-to-pixels">Step 6: Perspective projection</a>. <code>projScale</code> was how many pixels tall a wall of height 1 is at distance 1. Divide it by the depth and you have the wall's height on screen. <code>f</code> is the same number, used for x as well as y.</p>
+</aside>
 
 <figure class="demo">
   <canvas id="a-canvas" width="640" height="340"></canvas>
@@ -104,10 +135,13 @@ another name, and since pixels are square, one <code>f</code> serves both direct
 <p>That's enough for a first look. A straight line in the world is still straight on
 screen, so to draw the edges of a box we project its corners and join them with lines. One thing
 can go wrong, and we've met it before: a corner behind the eye has a negative <code>v</code>,
-and dividing by it throws it to the wrong side of the screen. Step 16's fix still
+and dividing by it throws it to the wrong side of the screen. <a href="../16-wall-segments/index.html#clipping-at-the-near-plane">Step 16</a>'s fix still
 works. Find where the edge crosses the near plane, and draw only the part beyond it:</p>
 <pre><code>const f = (NEAR - a[2]) / (b[2] - a[2]);
 if (a[2] &lt; NEAR) a = lerp(a, b, f);      // all three coordinates move together</code></pre>
+<aside class="recap">
+<p><a href="../16-wall-segments/index.html#clipping-at-the-near-plane">Step 16: Projecting wall segments</a>. A wall beside you runs from in front of you to behind you. We cut it at the near plane, a line just in front of the eye, <em>before</em> dividing by depth, and kept the part ahead. <code>f</code> in the code above is how far along the edge that cut lies.</p>
+</aside>
 
 <figure class="demo">
   <div class="game" id="g-game">
@@ -126,7 +160,7 @@ if (a[2] &lt; NEAR) a = lerp(a, b, f);      // all three coordinates move togeth
 <div class="try">
 <ul>
   <li>Fly over the bridge, then under it. Nothing in the code treats that as special.</li>
-  <li>Look straight down on the room and turn. The map from Parts 1 to 4 was this view all along.</li>
+  <li>Look straight down on the room and turn. The map from <a href="../01-vectors/index.html">Parts 1</a> to 4 was this view all along.</li>
   <li>Look up while standing near a column. Its vertical edges lean together on screen. In Doom they never
   could.</li>
   <li>Untick the clipping and fly into the middle of the room. Edges that pass behind you shoot across the
