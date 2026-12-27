@@ -20,7 +20,7 @@
 at any angle, rooms of any shape, floors and ceilings at any height. This step throws the grid away and
 describes a level the way Doom does. Then it finds out what that costs the renderer we have.</p>
 
-<h2>A level is a 2D drawing</h2>
+<h2 id="a-level-is-a-2d-drawing">A level is a 2D drawing</h2>
 <p>Doom's levels are still flat in one sense: you can't have a room above another room. Seen from
 above, a level is a plan, like an architect's floor plan, and the third dimension comes from numbers
 attached to its parts. Four kinds of things make up the plan:</p>
@@ -50,7 +50,7 @@ through it, and in step 17 it becomes a window or a step.</p>
   sector, and their lines face outwards.</figcaption>
 </figure>
 
-<h3>Writing it down</h3>
+<h3 id="writing-it-down">Writing it down</h3>
 <p>Nobody types in linedefs and sidedefs by hand; a level editor makes them from what you draw. Ours is
 a small function, <code>buildMap</code>. We list the vertices, then outline each sector by listing its
 vertices clockwise, as seen on screen, so the sector is always on the right of each edge, the
@@ -67,7 +67,7 @@ the two sidedefs share one two-sided linedef. A pillar is a second loop going an
 puts the sector on the <em>outside</em> of the pillar's edges. That is, the pillar's walls face out
 into the room and there is nothing inside.</p>
 
-<h3>Which sector am I in?</h3>
+<h3 id="which-sector-am-i-in">Which sector am I in?</h3>
 <p>The grid answered “where am I?” with <code>Math.floor</code>. Now it takes a little thought.
 Draw a horizontal line from the point towards the east and find the nearest linedef it crosses.
 Nothing lies between the point and that linedef, so the point is in whichever sector is on its side of
@@ -168,7 +168,7 @@ ones: <code>0.55 + 0.45 · |e<sub>y</sub>| / |e|</code>.</p>
 </ul>
 </div>
 
-<h2>Collision against lines</h2>
+<h2 id="collision-against-lines">Collision against lines</h2>
 <p>The player used to be a box, tested against grid cells. Now the player is a circle of radius 0.25,
 and a wall is a segment. The point of a segment nearest to the player's centre is step 1's projection,
 clamped to the ends of the segment:</p>

@@ -21,7 +21,7 @@ works for convex sectors. Doom's answer is to do the sorting once, before the ga
 store the result in a binary tree. At run time, any viewpoint reads its front-to-back order straight off
 the tree, with one side test per branch.</p>
 
-<h2>One line splits the world</h2>
+<h2 id="one-line-splits-the-world">One line splits the world</h2>
 <p>Pick any wall and extend it into an infinite line, a <em>partition</em>. It divides the level into
 two halves: in front of the line, and behind it. You're standing on one side of it, say in front. Here's
 the key fact: <strong>nothing behind the line can hide anything in front of it.</strong> The line of
@@ -46,7 +46,7 @@ Drawing near to far is then a short recursive walk:</p>
 walls. The order changes as you move, because which child goes first at each node depends on where you
 stand, but the tree itself never changes.</p>
 
-<h2>Building the tree</h2>
+<h2 id="building-the-tree">Building the tree</h2>
 <p>The <em>node builder</em> starts with every seg of every sector, then:</p>
 <ol>
   <li>If the segs form a convex set (every seg is in front of every other seg's line), stop: this is a
@@ -81,7 +81,7 @@ happen for every seg unless the set is already convex, so the recursion always e
   change. Below, the tree itself, with front children on the left.</figcaption>
 </figure>
 
-<h2>Walking it: solid segs</h2>
+<h2 id="walking-it-solid-segs">Walking it: solid segs</h2>
 <p>Step 17's clip arrays still decide which rows of a column are open. What the BSP walk adds is a
 cheaper way to know when a whole column is <em>done</em>. When a one-sided wall is drawn over columns
 <code>a</code> to <code>b</code>, nothing behind it will ever show there, and since we're going front

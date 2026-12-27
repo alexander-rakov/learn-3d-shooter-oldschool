@@ -1,7 +1,7 @@
 # Plan
 
 A step-by-step, interactive series that rebuilds a Wolfenstein-3D-style raycaster in
-plain JavaScript, then looks at how Doom's engine differed. Each step is one page
+plain JavaScript, then looks at how Doom's and Quake's engines differed. Each step is one page
 (`steps/NN-name/index.html`) with the explanation, interactive demos, and a
 complete runnable copy of the code at that point.
 
@@ -71,41 +71,39 @@ spirit with Part 2 (`textures.js`), plus flats and a sky. Each step's 1993 box i
 The Ken Silverman / Build aside went into step 17, next to our own portal renderer, rather
 than step 19.
 
-## Part 5: Quake-style true 3D (draft, not started)
-
-Doom kept walls vertical and floors flat, so every column (or row) had one depth. Quake
-(1996) dropped that: polygons at any angle, rooms above rooms, looking up and down. Most of
-Part 4's ideas carry over one dimension up; what's new is the machinery around them.
-Rough size: 2–3× Part 4's engine, plus a level compiler. 1996 boxes would be titled
-“How Quake did it in 1996” (`aside.retro.quake`).
+## Part 5: True 3D, like Quake ✅
 
 | # | Step | Key ideas | 1996 box |
 |---|------|-----------|----------|
-| 20 | A 3D camera | yaw/pitch (roll optional), 3×3 camera matrix and its inverse (transpose: it's a rotation), 3D points and projection `x = W/2·(1 + u/v)`, `y = H/2·(1 − w/v)`, a wireframe of a few boxes | Quake's `vright`/`vup`/`vpn` vectors, `R_TransformVector` |
-| 21 | Clipping polygons | the view frustum as 4 planes + near plane, signed distance to a plane, Sutherland–Hodgman clipping (step 16's near-plane cut, applied plane by plane), back-face culling with the polygon normal | `R_ClipEdge`, clipping against the frustum before projection |
-| 22 | Filling and texturing polygons | scanline rasterising a convex polygon, texture axes (s, t) per surface, 1/z, s/z, t/z linear in x **and** y (step 16's algebra in 2D), affine vs. per-pixel divide vs. divide every 16 pixels | `D_DrawSpans16`, overlapping the FPU divide with integer work on the Pentium |
-| 23 | Hiding what's behind: a z-buffer | one depth (1/z) per pixel, why Doom didn't need it, cost vs. simplicity, front-to-back order still saves fill | Quake used a z-buffer only for models (`d_pzbuffer`), the world never reads it |
-| 24 | A 3D BSP from brushes | levels as convex brushes (axis-aligned boxes first), faces from brushes, removing hidden faces (simple CSG), building the BSP with planes instead of lines, front-to-back walk, leaves and `pointInLeaf` | `qbsp`, `.map` brush format, `dnode_t`/`dleaf_t` |
-| 25 | Lightmaps | light baked per surface on a coarse grid (16 texels per luxel), point lights with distance falloff and line-of-sight shadows through the BSP, bilinear blend, surface cache (texture × lightmap, built once, reused) | `light` tool, `D_CacheSurface`, the surface cache's memory budget |
-| 26 | Potentially visible sets | which leaves can ever see which, stored per leaf as a bit vector, skip everything else before drawing; a simple (slow) way to compute it by sampling, the real portal-flow idea described | `vis` and its long compile times, run-length compressed PVS |
-| 27 | Edge-sorted spans (optional) | the active edge table, sorting surfaces per scanline by 1/z, each pixel drawn once with no z-buffer | Michael Abrash's write-ups of Quake's span sorting |
+| 20 | A camera that looks up | yaw/pitch, `right`/`up`/`fwd`, inverse = transpose, `x = W/2 + f·u/v`, `y = H/2 − f·w/v`, wireframe | `vpn`/`vright`/`vup`, floating point |
+| 21 | Planes and clipping | signed distance `n·p − d`, 3D cross product, Sutherland–Hodgman, the frustum as 5 world-space planes | `R_ClipEdge`, cached edges |
+| 22 | Filling and texturing polygons | pixel centres, spans from clockwise edges, texture axes from the normal, gradients of 1/v, s/v, t/v from the plane equation, affine vs. every N vs. every pixel | `D_DrawSpans8`, overlapping the FPU divide |
+| 23 | The z-buffer | painter's algorithm and where it fails, 1/v per pixel, overdraw | written by the world, read by the models |
+| 24 | Brushes and a 3D BSP | brushes as planes, `carve`, CSG, plane BSP with air/rock leaves, front-to-back walk with bounding boxes | `qbsp`, `.map`, `.bsp` |
+| 25 | Moving in 3D | `trace` through the tree, grown brushes (hulls), sliding, creases, step-up, Quake's friction and acceleration | `SV_RecursiveHullCheck`, strafe jumping |
+| 26 | Lightmaps | luxels every 16 texels, shadows with `trace`, surface cache, 64-level colormap, per-lamp shares for flicker | `light`, `D_CacheSurface`, light styles |
+| 27 | Potentially visible sets | portals, sealing the outside, leaks, separating planes, `flow`, marking nodes | `vis`, `RecursiveLeafFlow` |
+| 28 | Edge-sorted spans | edge table, active edges, BSP order as the sort key, z written but not read, z-tested gems, wrap-up | `R_ScanEdges`, GLQuake |
 
-Decisions to make before starting:
+Each step's box is titled “How Quake did it in 1996” (`aside.retro.quake`).
 
-- **Level authoring.** Brushes are much harder to type than sector outlines. Options: a tiny
-  JS brush format (boxes + a few wedges), levels generated by code, or a small importer for
-  a subset of Quake's `.map` text format. Probably start with boxes only and add sloped
-  brushes in step 24.
-- **Hidden surfaces.** Use the z-buffer (step 23) for the main engine and make edge sorting
-  the optional last step, rather than the other way round. Simpler to follow, honest about
-  the trade-off.
-- **New files.** `math3d.js` (vectors, matrices, planes), `raster.js` (clipping and polygon
-  filling), `brushes.js` + `bsp3d.js` (the compiler), `lightmap.js`, `renderer3d.js`. Keep
-  `colormap.js` from step 19: Quake is also 256 colours with a colormap (64 light levels).
-- **Collision.** Player as an axis-aligned box against brush planes (Quake's hull clipping
-  idea), or a sphere against polygons. Keep it minimal; it isn't the point of Part 5.
-- **Out of scope:** alias models (animated meshes), particles, water warping, networking.
-  Mention them in the final step's wrap-up.
+Decisions made along the way:
+
+- **World axes** stay Part 4's (x right, y down on the map), with z up. Polygons are clockwise seen
+  from the front, so `cross(b − a, c − a)` points at the viewer. `u` is now in world units, not in
+  units of `p`; the field of view lives in `f`.
+- **Levels** are JS lists of brushes: `carve` digs rooms out of a block of rock, then `box`, `ramp`,
+  `column` and `cutBrush` add to them. No `.map` importer.
+- **The z-buffer** is the main renderer from step 23 on; step 28 adds edge sorting next to it, and the
+  finale can switch between the two.
+- **Collision** got its own step (25), using hulls made by the same compiler.
+- **The PVS** uses the real portal-flow algorithm rather than sampling: it takes about 0.1 s for our level.
+- **Textures** are stored row by row (Parts 2–4 store columns), and are true colour until step 26.
+- **References to earlier steps** link to the exact section, and a short “Remind me” box
+  (`aside.recap`) right after the paragraph says what's needed from it there. Abbreviations are spelled out
+  on every page that leans on them.
+- **Left out:** alias models, particles, water, networking (mentioned in step 28's wrap-up), merging of
+  faces, mipmaps.
 
 ## Open questions / ideas
 

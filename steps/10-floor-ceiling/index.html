@@ -45,7 +45,7 @@ point to camera coordinates <code>(u, v)</code> so we could find its pixel. Here
 camera coordinates, <code>(c·rowDist, rowDist)</code>, back to the world so we can find what a pixel
 shows. Same matrix, opposite directions: world → screen for objects, screen → world for surfaces.</p>
 
-<h3>Linear along the row</h3>
+<h3 id="linear-along-the-row">Linear along the row</h3>
 <p>For a fixed row, <code>rowDist</code> is constant, and <code>world</code> is a linear function of
 <code>c</code>. Moving one pixel right changes <code>c</code> by <code>2/W</code>, which moves the world
 point by the constant vector <code>rowDist · p · 2/W</code>. So, exactly like the wall's

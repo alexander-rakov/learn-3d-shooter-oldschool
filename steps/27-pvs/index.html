@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Potentially visible sets</title>
+<link rel="stylesheet" href="../../common/style.css">
+</head>
+<body>
+<nav class="steps-nav">
+  <a href="../26-lightmaps/index.html">← Step 26: Lightmaps</a>
+  <a href="../../index.html">↑ Contents</a>
+  <a href="../28-edges/index.html">Step 28: Edge-sorted spans →</a>
+</nav>
+
+<article>
+<p class="kicker">Part 5 · Step 27</p>
+<h1>Potentially visible sets</h1>
+<p class="lede">Most of a level can't be seen from where you're standing. Finding out which part takes a long time,
+but it never changes, so it can be done once, in advance. For every leaf of the BSP tree, Quake stores a list of the other
+leaves that could possibly be seen from it, and that list is what makes large levels possible.</p>
+
+<aside class="recap">
+<p><a href="../24-brushes/index.html#the-tree">Step 24: Brushes and a 3D BSP</a>. <strong>BSP</strong> (binary space partitioning): planes cut the level in two, then each half in two, until every piece is all air or all rock. Those final pieces are the leaves. A leaf has no dents, so from any spot in it you can see all of it.</p>
+</aside>
+
+<h2>The problem with walls</h2>
+<p>Front-to-back order and the z-buffer keep hidden walls from being <em>drawn</em>. They don't keep them from being
+<em>looked at</em>. The frustum removes what's behind us and to the sides, but a room straight ahead with three walls in between gets
+walked, clipped, projected, and rejected pixel by pixel. In a level with a hundred rooms, most of the work would go into
+things nobody sees.</p>
+<p>Doom avoided this with solid segs (<a href="../18-bsp/index.html#walking-it-solid-segs">step 18</a>): when every column was full, it stopped. That worked because
+walls filled whole columns. In Quake they don't.</p>
+<aside class="recap">
+<p><a href="../18-bsp/index.html#walking-it-solid-segs">Step 18: BSP trees</a>. Drawing from near to far, Doom kept a list of the screen columns that a full-height wall had already filled. Nothing behind could show there, so when the list covered the whole screen, it could stop.</p>
+</aside>
+
+<h2>Portals</h2>
+<p>The leaves of the tree are convex pieces of air. You can see from anywhere in a leaf to anywhere else in it. And
+to see into another leaf, your line of sight has to pass through the opening between them, and perhaps
+through more openings after that. The openings are called <strong>portals</strong>.</p>
+<p>Finding them takes only tools we have. Every boundary between two leaves lies in the plane of some node. So take a huge polygon in
+the node's plane, as we did for brushes, and cut it with the planes of all the nodes above. That's the
+complete cut the node makes through space. Now push it down the front half of the tree, splitting it at every node, to find the leaf each piece ends up in,
+and then the same down the back half. A piece with air on both sides is a portal. <a href="../17-heights/index.html#near-to-far-portals">Step 17</a> had portals too, but
+there we got them for free, as two-sided lines.</p>
+<aside class="recap">
+<p><a href="../17-heights/index.html#near-to-far-portals">Step 17: Variable heights</a>. A portal was the opening between two rooms, such as a doorway or a window. We drew the room you were in, then the next room, but only in the columns where the opening was.</p>
+</aside>
+
+<h2 id="sealing-the-outside">Sealing the outside</h2>
+<p>Portals solve another problem first. Our block of rock has an outside, and the compiler has been keeping its
+faces, although nobody will ever stand out there. With portals we can tell what's reachable. Start in the leaf where the player starts, and
+flood through the portals, as sound did in <a href="../13-shooting/index.html#ears-sound-goes-through-open-doors">step 13</a>. Any face that doesn't border a leaf we reached is thrown out, and
+the tree is built again without them. That removes a quarter of the faces.</p>
+<aside class="recap">
+<p><a href="../13-shooting/index.html#ears-sound-goes-through-open-doors">Step 13: Shooting and enemies</a>. A shot woke every robot that could hear it. We found them with a flood fill: start at your cell, spread to every open neighbour, then to their neighbours, until there's nowhere left to go. Here leaves take the place of cells.</p>
+</aside>
+<p>If the flood gets outside, there's a gap somewhere in the walls. Then the level has a <strong>leak</strong>, and we
+give up with an error.</p>
+
+<h2 id="what-can-be-seen-through-two-portals">What can be seen through two portals?</h2>
+<p>Now the main question: standing anywhere in leaf A, which leaves could we see, looking in any direction? Follow every chain of portals out of A. The
+leaf beyond the first portal is certainly visible. So is anything beyond a second portal, more or less. But the further we go, the narrower the view gets, because
+we're looking through the first opening <em>and</em> all the others.</p>
+<p>Call the first portal the <em>source</em> and the latest one <em>last</em>. A straight line that goes through both can only
+reach a limited region beyond. The edges of that region are planes with a simple description: each passes through an edge of one portal and
+a corner of the other, with the source entirely on one side and the last portal entirely on the other. We try every
+combination of edge and corner, and keep those that separate the two.</p>
+
+<figure class="demo">
+  <canvas id="s-canvas" width="640" height="320"></canvas>
+  <div class="readout" id="s-readout"></div>
+  <figcaption>From above. Drag the ends of the three portals. The dashed lines are the separating planes, the yellow area is
+  everything that can be seen by looking through <span style="color:#4cc9f0">source</span> and
+  <span style="color:#f8961e">last</span>, from any point in the source. The
+  <span style="color:#06d6a0">green</span> part of the target is what remains of it.</figcaption>
+</figure>
+
+<p>So the algorithm is recursive. In each leaf, take each portal out of it and cut it down to the part that's inside the region.
+If nothing's left, stop: whatever is behind it can't be seen this way. Otherwise mark the leaf beyond as visible, and
+go on from there with the smaller portal as the new <em>last</em>.</p>
+<pre><code>const flow = (leaf, source, last, might) =&gt; {
+  for (const d of leaf.doors) {
+    let target = d.points;
+    for (const plane of separators(source, last)) target = frontPart(target, plane);
+    if (!target) continue;
+    sees[d.to.id] = 1;
+    flow(d.to, source, target, …);
+  }
+};</code></pre>
+<p>Two refinements make it fast enough. The source is trimmed as well, by the same planes seen from the other end.
+And a rough first pass works out for each portal which leaves it might see at best, so that a chain can stop as soon as it has nothing
+new to find.</p>
+<p>The result is a set of leaves for every leaf: its <strong>potentially visible set</strong>, or PVS. “Potentially”, because it
+has to hold for the whole leaf and errs on the side of too much. A leaf that's listed needlessly costs a little time.
+One that's missing would be a hole in the world.</p>
+
+<h2>Using it</h2>
+<p>When the camera enters a new leaf, go through its set. Mark the faces of every leaf in it, and mark all the nodes from those leaves
+up to the root. Then draw as before, but turn back at any node without a mark. Whole
+rooms disappear at the cost of one comparison.</p>
+
+<figure class="demo">
+  <div class="game" id="g-game">
+    <canvas class="view pixels" id="g-view" width="320" height="200"></canvas>
+    <canvas class="minimap" id="g-map" width="240" height="240"></canvas>
+  </div>
+  <div class="controls">
+    <label><input type="checkbox" id="g-pvs" checked> use the PVS</label>
+    <label><input type="checkbox" id="g-freeze"> freeze the PVS and fly out</label>
+    <label><input type="checkbox" id="g-mouse"> mouse look</label>
+  </div>
+  <div class="readout" id="g-readout"></div>
+  <figcaption>Yellow floors on the map belong to leaves that might be visible from the one you're in. <em>Freeze</em>
+  keeps that set and lets you fly (<kbd>E</kbd> <kbd>Q</kbd> for up and down) to see what is and isn't being drawn.</figcaption>
+</figure>
+
+<div class="try">
+<ul>
+  <li>Freeze, then fly out through the roof and look down. Only what could be seen from where you stood is there. The rest of
+  the level doesn't exist.</li>
+  <li>Walk from the hall down the stairs into the crypt, watching the map. The set changes at invisible lines on the floor. Those are the
+  portals.</li>
+  <li>Stand in the crypt, facing the hall, and turn the PVS off and on. Compare the faces in view. The picture never changes.</li>
+  <li>From the hall, about three quarters of the leaves might be visible: it's a big open room, cut into many leaves itself. From the
+  vault it's far fewer. In a small level like ours the gain is modest. It grows with every
+  room you add, because the set stays the same size while the level doesn't.</li>
+</ul>
+</div>
+
+<aside class="retro quake">
+<h3>vis</h3>
+<p>The program that did this was <code>vis</code>, and our <code>flow</code> follows its <code>RecursiveLeafFlow</code>. It was
+the slowest of the map tools by far. The number of chains explodes in open areas, and a full run on a big level could take
+hours, even on the expensive workstations id Software used. Mappers had a <code>-fast</code> option that ran only the rough first pass.</p>
+<p>John Carmack arrived at the PVS after months of trying other ways to cut down overdraw. The wonderful thing about it is
+that its cost at run time doesn't depend on the size of the level at all. The sets are stored one bit per leaf, with runs of
+zeros compressed. The game server uses them as well, to decide which monsters and players to tell each client about.</p>
+<p>Leaks were the mapper's plague. One gap, however small, and qbsp couldn't tell inside from outside, so vis couldn't run. The compiler
+wrote a file with a line leading from the inside to the void, and you followed it to the hole. Level designers working with Quake's
+descendants still dread the word.</p>
+</aside>
+
+<h2>Next</h2>
+<p>We now look only at what might be visible. One thing is left from <a href="../23-zbuffer/index.html#what-it-costs">step 23</a>. We still write some pixels more than once, or at least
+test them, and the z-buffer is read for each one. Quake's way of drawing the world does neither.</p>
+<aside class="recap">
+<p><a href="../23-zbuffer/index.html#what-it-costs">Step 23: The z-buffer</a>. The z-buffer gets the right answer by comparing depths at every pixel of every polygon, even pixels that turn out to be hidden. That repeated work is called overdraw.</p>
+</aside>
+</article>
+
+<nav class="steps-nav bottom">
+  <a href="../26-lightmaps/index.html">← Step 26: Lightmaps</a>
+  <a href="../28-edges/index.html">Step 28: Edge-sorted spans →</a>
+</nav>
+
+<script src="../../common/diagram.js"></script>
+<script src="math3d.js"></script>
+<script src="camera.js"></script>
+<script src="raster.js"></script>
+<script src="colormap.js"></script>
+<script src="textures.js"></script>
+<script src="brushes.js"></script>
+<script src="bsp3d.js"></script>
+<script src="level.js"></script>
+<script src="renderer3d.js"></script>
+<script src="trace.js"></script>
+<script src="player.js"></script>
+<script src="lightmap.js"></script>
+<script src="vis.js"></script>
+<script src="../../common/diagram3d.js"></script>
+<script src="demo.js"></script>
+</body>
+</html>

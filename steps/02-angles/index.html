@@ -20,7 +20,7 @@
 This step covers how to turn an angle into a direction vector and back, and how a
 2 × 2 <em>rotation matrix</em> turns a vector without ever storing an angle.</p>
 
-<h2>From angle to direction</h2>
+<h2 id="from-angle-to-direction">From angle to direction</h2>
 <p>Put a unit vector at angle θ, measured from the +x axis. Its tip lies on the unit circle, at</p>
 <p class="math">dir(θ) = (cos θ, sin θ)</p>
 <p>That is all cosine and sine <em>are</em> here: the x and y components of a unit vector pointing
@@ -36,7 +36,7 @@ The two-argument arctangent looks at both signs, so it gets the quadrant right, 
 <code>atan(y / x)</code> can't. We'll use it to point the camera at whatever you drag in the
 demos.</p>
 
-<h2>Rotating a vector</h2>
+<h2 id="rotating-a-vector">Rotating a vector</h2>
 <p>To turn the player by an angle α, we could store the facing angle θ, add α, and recompute
 <code>(cos θ, sin θ)</code>. That works. But in the next step the camera gets a <em>second</em>
 vector (the screen plane), and later we'll want to rotate arbitrary points into camera

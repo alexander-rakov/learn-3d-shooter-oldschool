@@ -10,6 +10,7 @@
 <nav class="steps-nav">
   <a href="../18-bsp/index.html">← Step 18: BSP trees</a>
   <a href="../../index.html">↑ Contents</a>
+  <a href="../20-camera3d/index.html">Step 20: A camera that looks up →</a>
   <span></span>
 </nav>
 
@@ -66,13 +67,13 @@ draws one span, and it's step 10's row loop with one change: the row's distance 
 the surface is above or below the eye.</p>
 <p class="math">rowDist = |eyeZ − height| · projScale / |y + 0.5 − horizon|</p>
 
-<h2>Light</h2>
+<h2 id="light">Light</h2>
 <p>Doom's sectors each have a <em>light level</em> from 0 to 255. On top of that, light fades with
 distance, so a dark room's far end disappears into gloom while the walls next to you are still clear.
 In a bright room, light 255, nothing fades at all. This is the famous Doom atmosphere, and it costs
 almost nothing, thanks to two old tricks.</p>
 
-<h3>256 colours and a COLORMAP</h3>
+<h3 id="256-colours-and-a-colormap">256 colours and a COLORMAP</h3>
 <p>Doom ran in VGA mode 13h, where each pixel is one byte: not a colour, but an index into a
 <em>palette</em> of 256 colours. Textures are stored the same way, as palette indices. Darkening a
 texel can't be done by multiplying, because there's no colour to multiply, only an index. Instead
@@ -172,7 +173,7 @@ tics, exactly like our crypt.</p>
 </aside>
 
 <h2>What we have</h2>
-<p>That's Part 4, and the end of the series. From a grid of cubes we went to a level drawn as polygons;
+<p>That's Part 4. From a grid of cubes we went to a level drawn as polygons;
 walls projected from their two ends, with perspective-correct textures; sectors with their own floors,
 ceilings and light; a BSP tree that hands us the walls in the right order, so every pixel is drawn
 exactly once; floors drawn as spans; and lighting done with a table. Those are the core ideas of Doom's
@@ -181,17 +182,15 @@ renderer, in under a thousand lines of engine code, comments included.</p>
 against the walls in front of them, much like step 11), moving floors and ceilings for doors and lifts
 (only the heights change, so the BSP tree survives), and transparent middle textures such as bars and
 fences. Each of these builds on pieces you've now seen.</p>
+<h2>Next</h2>
 <p>After Doom, Quake (1996) went fully 3D: rooms above rooms, looking up and down, polygons at any
-angle. It kept the BSP tree, added precomputed visibility between its leaves, and divided for
-perspective every 16 pixels. A few years later, 3D graphics cards took over the pixel work, and the
-problems this series solved by hand moved into hardware. The ideas didn't go away: camera matrices,
-clipping, perspective-correct interpolation and front-to-back drawing still run on every GPU, millions
-of times per frame.</p>
+angle. It kept the BSP tree, added visibility and light worked out in advance, and divided for
+perspective every 16 pixels. That's Part 5. It starts with a camera that can look up.</p>
 </article>
 
 <nav class="steps-nav bottom">
   <a href="../18-bsp/index.html">← Step 18: BSP trees</a>
-  <a href="../../index.html">↑ Contents</a>
+  <a href="../20-camera3d/index.html">Step 20: A camera that looks up →</a>
 </nav>
 
 <script src="../../common/diagram.js"></script>

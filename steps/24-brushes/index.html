@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brushes and a 3D BSP</title>
+<link rel="stylesheet" href="../../common/style.css">
+</head>
+<body>
+<nav class="steps-nav">
+  <a href="../23-zbuffer/index.html">← Step 23: The z-buffer</a>
+  <a href="../../index.html">↑ Contents</a>
+  <a href="../25-collision/index.html">Step 25: Moving in 3D →</a>
+</nav>
+
+<article>
+<p class="kicker">Part 5 · Step 24</p>
+<h1>Brushes and a 3D BSP</h1>
+<p class="lede">Levels in Quake are built from solid blocks, like a child's building bricks. A compiler turns
+the blocks into polygons, throws away the parts nobody can see, and cuts space into a BSP tree, short for binary space partitioning. You've written most
+of it already: the whole compiler rests on <a href="../21-clipping/index.html#cutting-a-polygon-with-a-plane">step 21</a>'s “cut a polygon with a plane”.</p>
+
+<aside class="recap">
+<p><a href="../21-clipping/index.html#cutting-a-polygon-with-a-plane">Step 21: Planes and clipping</a>. Walk round the polygon, keep the corners in front of the plane, and add a new corner wherever an edge crosses it. The part behind can be kept the same way, so one cut gives two pieces.</p>
+<p><a href="../18-bsp/index.html#one-line-splits-the-world">Step 18: BSP trees</a>. A <strong>BSP tree</strong> is a record of how to cut a level in two, again and again, until every piece is simple. It has its own section below.</p>
+</aside>
+
+<h2 id="brushes">Brushes</h2>
+<p>In <a href="../15-polygons/index.html">Part 4</a> we drew the outline of the <em>air</em>: sectors, with walls around them. In 3D it's easier to describe
+what's solid. The building block is called a <strong>brush</strong>, and it isn't a list of polygons. It's
+a list of <em>planes</em>, all facing outwards. The brush is everything that's behind every one of them.</p>
+<aside class="recap">
+<p><a href="../15-polygons/index.html#a-level-is-a-2d-drawing">Step 15: From grids to polygons</a>. A sector was an area of floor with a floor height and a ceiling height, and walls were the lines around it. Everything we didn't draw was solid. Brushes turn that round: everything we don't build is air.</p>
+</aside>
+<ul>
+  <li>A box is six planes.</li>
+  <li>A ramp is a box with a seventh plane that slices its top off at an angle.</li>
+  <li>A column is a top, a bottom and as many sides as you like.</li>
+</ul>
+<p>Any shape made this way is convex, and it can't be put together wrongly: there are no corners to
+mismatch and no gaps to leave. For a hollow shape, use several brushes. They may touch, and
+they may overlap.</p>
+<pre><code>box([2, 3.5, 1.75], [8, 4.5, 2], 'metal'),                     // the bridge
+ramp([2, 0, 0], [6, 1.5, 2], '-x', { wall: 'brick', … }),      // a ramp, high on its −x side
+column(7.5, 6.5, 0.5, 8, 0, 4, 'sand'),                        // eight sides</code></pre>
+<p>To find out if a point is inside a brush, compute its signed distance to each plane. If all are negative, it's inside.</p>
+
+<h2 id="from-planes-to-polygons">From planes to polygons</h2>
+<p>To draw a brush we need its faces. Take one plane, make a huge square lying in it, and cut the square with
+all the <em>other</em> planes, each time keeping what's behind. What's left is that side of the brush.
+<code>clipToPlanes</code> from <a href="../21-clipping/index.html#cutting-a-polygon-with-a-plane">step 21</a> does it in one call:</p>
+<pre><code>const others = brush.planes.filter((p) =&gt; p !== plane).map(flipPlane);
+const points = clipToPlanes(hugePolygon(plane), others);</code></pre>
+<aside class="recap">
+<p><a href="../21-clipping/index.html#the-view-frustum">Step 21: Planes and clipping</a>. It cuts a polygon with one plane after another, always keeping the part in front. There it trimmed polygons to the edges of the screen. Here it trims a huge square to the edges of a brush. We flip the brush's planes first, because this time we want the part behind.</p>
+</aside>
+
+<h2>Cutting away what's buried</h2>
+<p>Where a wall stands on a floor, the bottom of the wall and the floor beneath it can never be seen.
+They would waste time when drawing and, worse, confuse the BSP tree. So every face has the inside of every other brush
+removed from it.</p>
+<p>That's another round of cutting. Take the face and the other brush's planes, one at a time. The part of the face in
+<em>front</em> of a plane is outside the brush: keep it, and we're done with it. The part <em>behind</em> goes on
+to the next plane. Whatever is still there after the last plane is behind all of them, so it's inside the
+brush, and it goes in the bin.</p>
+<pre><code>for (const p of brush.planes) {
+  const { front, back } = splitPolygon(rest, p);
+  if (front) kept.push(front);
+  if (!back) return [points];      // all of it is outside: leave the face in one piece
+  rest = back;
+}
+return kept;                        // `rest` is buried</code></pre>
+<p>One case needs care: two brushes with a side in the same plane. If the two sides face each other, both are hidden,
+and both go. If they face the same way, it's one visible surface that two brushes claim, and exactly one of
+them has to keep it. We let the earlier brush win. Combining solids like this is called
+<strong>constructive solid geometry</strong>, CSG.</p>
+
+<h2 id="the-tree">The tree</h2>
+<p><strong>BSP</strong> stands for <strong>binary space partitioning</strong>. <em>Space</em> is the level.
+<em>Partitioning</em> means cutting it into pieces. <em>Binary</em> means that every cut makes exactly two: what's in front of it
+and what's behind. Cut each piece again, and again, and write down every cut with its two halves, and you have a tree. Each
+cut is a <strong>node</strong>, and each piece that needs no more cutting is a <strong>leaf</strong>.</p>
+<p><a href="../18-bsp/index.html#one-line-splits-the-world">Step 18</a>'s BSP tree split the map with lines. This one splits space with planes, and the algorithm is the same.
+Take the plane of one of the faces. Faces in front go to one side, faces behind to the other, faces that
+cross it are cut in two, and faces lying <em>in</em> it stay at this node. Repeat on both sides. As in <a href="../18-bsp/index.html#building-the-tree">step 18</a>,
+we pick the plane that cuts few faces and divides the rest evenly.</p>
+<aside class="recap">
+<p><a href="../18-bsp/index.html#building-the-tree">Step 18: BSP trees</a>. There, we took one wall, extended it into an endless line, and sorted all the other walls into “in front” and “behind”, cutting any that crossed it. Then we did the same with each group. To choose the wall, we tried them all and picked the one that cut few others and split the rest evenly.</p>
+</aside>
+<p>When a side has no faces left, there's nothing more to tell apart in there, so it's a leaf: one
+convex piece of space. In Doom that was a piece of floor. Here a leaf is either air or rock, and we know which, for the
+simplest of reasons. We cut along a face, and a face always has air in front of it and rock behind.</p>
+<p>So the tree isn't only for drawing. It answers the question “is this point solid?” anywhere in the level, with a
+handful of dot products:</p>
+<pre><code>function leafAt(root, p) {
+  let node = root;
+  while (!node.leaf) node = distance(node.plane, p) &gt;= 0 ? node.front : node.back;
+  return node;
+}</code></pre>
+
+<figure class="demo">
+  <canvas id="b-canvas" width="640" height="340"></canvas>
+  <div class="controls">
+    <label>stage <select id="b-stage">
+      <option value="brushes">1. brushes</option>
+      <option value="faces">2. faces</option>
+      <option value="csg">3. hidden parts removed</option>
+      <option value="bsp">4. the BSP tree</option>
+    </select></label>
+    <label>node <input type="range" id="b-node" min="1" max="20" step="1" value="1"><output for="b-node"></output></label>
+  </div>
+  <div class="readout" id="b-readout"></div>
+  <figcaption>Four brushes on their way through the compiler. Drag to walk round them. In stage 4, step through the
+  nodes: the blue sheet is the node's plane, white faces lie in it, <span style="color:#06d6a0">green</span> ones
+  are in front and <span style="color:#f8961e">orange</span> ones behind. Dark ones belong to other branches.</figcaption>
+</figure>
+
+<h2 id="a-level">A level</h2>
+<p>Building a room from six wall brushes gets tedious. Our level starts the other way round, with one big block of rock
+that rooms are dug out of. <code>carve</code> replaces a box with up to six smaller boxes around the hole. After that
+they're ordinary brushes. Then we add the furniture:</p>
+<pre><code>let r = rock([-1, -1, -2.5], [22.5, 18, 6], 'stone');
+r = carve(r, [0, 0, 0],     [10, 8, 4],     HALL);
+r = carve(r, [13, 8, -1.5], [19, 16, 1],    VAULT);
+r = carve(r, [13, 1, 2],    [19, 12, 5],    UPPER);    // partly above the vault
+…</code></pre>
+<p>To draw it, walk the tree front to back exactly like <a href="../18-bsp/index.html#walking-it-solid-segs">step 18</a>: at each node first our side, then the
+faces in the node's plane, then the far side. Every node has a bounding box, and if the box is entirely behind one of the
+frustum's planes, the whole branch is skipped. The z-buffer from <a href="../23-zbuffer/index.html#a-depth-for-every-pixel">step 23</a> takes care of the rest, and because we go near
+to far, nearly every pixel is drawn only once.</p>
+<aside class="recap">
+<p><a href="../18-bsp/index.html#one-line-splits-the-world">Step 18: BSP trees</a>. Nothing behind a cut can hide anything on your side of it. So draw your side first, then the far side, and do the same inside each. That gives near to far from any viewpoint, with no sorting.</p>
+<p><a href="../21-clipping/index.html#the-view-frustum">Step 21: Planes and clipping</a>. The frustum is the pyramid-shaped piece of space the camera can see. Its planes run through the eye and the edges of the screen.</p>
+<p><a href="../23-zbuffer/index.html#a-depth-for-every-pixel">Step 23: The z-buffer</a>. The z-buffer stores the depth of what's been drawn at each pixel, and skips anything farther away.</p>
+</aside>
+
+<figure class="demo">
+  <div class="game" id="g-game">
+    <canvas class="view pixels" id="g-view" width="320" height="200"></canvas>
+    <canvas class="minimap" id="g-map" width="240" height="240"></canvas>
+  </div>
+  <div class="controls">
+    <label>order <select id="g-order">
+      <option value="near">front to back</option>
+      <option value="far">back to front</option>
+    </select></label>
+    <label><input type="checkbox" id="g-test" checked> z-buffer test</label>
+    <label>draw only the first <input type="range" id="g-limit" min="1" max="100" step="1" value="100" data-unit="%"><output for="g-limit"></output></label>
+  </div>
+  <div class="readout" id="g-readout"></div>
+  <figcaption>The level for the rest of the series. <kbd>W</kbd> <kbd>S</kbd> <kbd>A</kbd> <kbd>D</kbd> <kbd>E</kbd>
+  <kbd>Q</kbd> to fly, arrows or dragging to look, <kbd>Shift</kbd> to go faster. The map shows only floors below your eye,
+  so it changes as you go up and down.</figcaption>
+</figure>
+
+<div class="try">
+<ul>
+  <li>Fly under the bridge, then over it. Find the room that's above another room.</li>
+  <li>Set the order to back to front and turn off the z-buffer test. The picture is still right. The tree cut up
+  every polygon that could have caused trouble in <a href="../23-zbuffer/index.html#the-painters-problem">step 23</a>, so the painter's algorithm works again.</li>
+  <li>Set it to front to back and pull the slider down. You can watch the tree deliver the level from near to far.</li>
+  <li>Fly through a wall, into the rock. We see the level from outside, since its faces are only visible from the front,
+  and the readout knows where we are. Next, we'll use that to stop you.</li>
+</ul>
+<aside class="recap">
+<p><a href="../23-zbuffer/index.html#the-painters-problem">Step 23: The z-buffer</a>. The painter's algorithm draws far things first and paints over them. It failed when polygons passed through each other or overlapped in a circle, because then no order is right. In a BSP tree, such polygons have been cut into pieces that do have an order.</p>
+</aside>
+</div>
+
+<aside class="retro quake">
+<h3>qbsp</h3>
+<p>Quake's levels were made in an editor called QuakeEd, on NeXT workstations, and saved as a <code>.map</code>
+file: plain text, listing brushes, each as three points on each of its planes, and a texture name. The program
+<code>qbsp</code> compiled it, in these same stages, CSG first and then the tree. Every later game built on Quake's
+technology, Half-Life included, has used brushes too, and so do level editors today.</p>
+<p>The file it produced, <code>.bsp</code>, holds arrays of planes, nodes (<code>dnode_t</code>), leaves
+(<code>dleaf_t</code>), faces and edges. Quake's leaves can be more than solid or empty: they can be water, slime, lava
+or sky.</p>
+<p>qbsp does two things we skip. It merges neighbouring faces that ended up in pieces, and it cuts very
+large ones so that none is more than 240 texels across, for a reason we'll meet in <a href="../26-lightmaps/index.html#the-surface-cache">step 26</a>. A third one, sealing off the
+outside of the level, comes up in <a href="../27-pvs/index.html#sealing-the-outside">step 27</a>.</p>
+</aside>
+
+<h2>Next</h2>
+<p>We're still a ghost flying through walls. The tree knows where the rock is, so it can stop us. Then come
+stairs, ramps, gravity, and jumping.</p>
+</article>
+
+<nav class="steps-nav bottom">
+  <a href="../23-zbuffer/index.html">← Step 23: The z-buffer</a>
+  <a href="../25-collision/index.html">Step 25: Moving in 3D →</a>
+</nav>
+
+<script src="../../common/diagram.js"></script>
+<script src="math3d.js"></script>
+<script src="camera.js"></script>
+<script src="raster.js"></script>
+<script src="textures.js"></script>
+<script src="brushes.js"></script>
+<script src="bsp3d.js"></script>
+<script src="level.js"></script>
+<script src="renderer3d.js"></script>
+<script src="../../common/diagram3d.js"></script>
+<script src="demo.js"></script>
+</body>
+</html>

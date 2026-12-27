@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edge-sorted spans</title>
+<link rel="stylesheet" href="../../common/style.css">
+</head>
+<body>
+<nav class="steps-nav">
+  <a href="../27-pvs/index.html">← Step 27: Potentially visible sets</a>
+  <a href="../../index.html">↑ Contents</a>
+</nav>
+
+<article>
+<p class="kicker">Part 5 · Step 28</p>
+<h1>Edge-sorted spans</h1>
+<p class="lede">Quake never asks the z-buffer about its walls. It finds out which surface is in front before
+drawing anything, one row of the screen at a time, and then draws every pixel exactly once. With that last piece we have all of
+Quake's world renderer, and a level to play in.</p>
+
+<aside class="recap">
+<p><a href="../23-zbuffer/index.html#a-depth-for-every-pixel">Step 23: The z-buffer</a>. The z-buffer holds one depth for each pixel on the screen. Before drawing a pixel, we compare depths, and skip it if something nearer is already there.</p>
+</aside>
+
+<h2>Three ways to be wasteful</h2>
+<p>Look at what the z-buffer costs us, even drawing front to back. Every hidden pixel is still visited. Every visible one is
+still compared. And there's a subtler loss: as soon as a single pixel of a face is <em>looked at</em>, its surface has to
+be built and lit, even if all of it turns out to be hidden.</p>
+<p>All of that comes from deciding pixel by pixel. But along a row of the screen, very little happens. A surface starts
+at one edge and stops at another. Between two neighbouring edges nothing changes at all, so whoever is in front stays
+in front.</p>
+
+<h2 id="edges-not-polygons">Edges, not polygons</h2>
+<p>So let's stop thinking of polygons, and think of their edges. Clip and project all visible faces as before, but
+don't fill them. Instead, put every edge that isn't horizontal into one big table, listed by the first row it touches. Each knows its <code>x</code> in that row, its
+slope, its last row, and whether its surface <em>opens</em> there (a left edge) or <em>closes</em> (a right edge). In
+<a href="../22-texturing/index.html#which-pixels">step 22</a> we could already tell the two apart by whether the edge goes up or down.</p>
+<aside class="recap">
+<p><a href="../22-texturing/index.html#which-pixels">Step 22: Filling and texturing polygons</a>. A polygon's corners go clockwise. So on screen, edges that go up are on its left side and edges that go down are on its right. A <em>span</em> is the run of pixels between the two in one row.</p>
+</aside>
+<p>Then go down the screen. Keep a list of the edges that cross the current row, the <strong>active edges</strong>, sorted by
+<code>x</code>. From one row to the next, drop the ones that have ended, add the ones that begin, and move
+each of the others by its slope. The order hardly ever changes, so an insertion sort has next to nothing to do.</p>
+
+<h2>Sweeping a row</h2>
+<p>Now walk along the active edges from left to right, keeping a list of the surfaces we're currently inside of. An opening edge
+adds one, a closing edge takes one out. Whenever the <em>nearest</em> surface in the list changes, the stretch that just ended is a
+finished span:</p>
+<pre><code>if (open[0] !== current) {                      // someone else is in front now
+  const x = Math.ceil(e.x - 0.5);
+  if (current &amp;&amp; x &gt; start) emit(current, start, x);
+  current = open[0];
+  start = x;
+}</code></pre>
+<p>And who's nearest? We don't have to compare any depths, because the BSP tree already did it. The faces came out of the tree front to back,
+so each surface's place in that order is all we need, and the lowest number wins. That's one comparison of whole numbers per edge,
+instead of one comparison of depths per pixel.</p>
+<aside class="recap">
+<p><a href="../24-brushes/index.html#a-level">Step 24: Brushes and a 3D BSP</a>. The <strong>BSP tree</strong> (binary space partitioning) is the record of planes that cut the level in two, again and again. Nothing on the far side of a plane can hide anything on your side. So visiting your side first, at every cut, lists all the faces from near to far.</p>
+</aside>
+
+<figure class="demo">
+  <canvas id="r-canvas" width="640" height="584"></canvas>
+  <div class="controls">
+    <label>row <input type="range" id="r-row" min="0" max="199" step="1" value="112"><output for="r-row"></output></label>
+    <label>turn <input type="range" id="r-turn" min="-180" max="0" step="1" value="-62" data-unit="°"><output for="r-turn"></output></label>
+  </div>
+  <div class="readout" id="r-readout"></div>
+  <figcaption>Drag the white line up and down the picture. The bars below it are the surfaces that row crosses, the nearest
+  at the bottom. Faint parts are hidden by a nearer surface. The last strip is the result: the spans, side by side, without gaps or overlaps.</figcaption>
+</figure>
+
+<p>The spans are then drawn with <a href="../26-lightmaps/index.html#the-surface-cache">step 26</a>'s <code>drawSpan</code>, with the depth test off. It still <em>writes</em>
+1/v into the z-buffer, for one last purpose.</p>
+<aside class="recap">
+<p><a href="../26-lightmaps/index.html#the-surface-cache">Step 26: Lightmaps</a>. A surface is a wall's texture with its light already mixed in, kept for as long as it's useful. <code>drawSpan</code> copies one row of pixels from it to the screen.</p>
+</aside>
+
+<h2>Things that aren't walls</h2>
+<p>Our tree is fixed when the level is compiled, so nothing that moves can be in it. Moving things are drawn after the level, and this time
+<em>with</em> the depth test, against the depths the spans left behind. The gems in the final demo are eight triangles
+each, turned a little further every frame, then clipped and filled like any other face since <a href="../21-clipping/index.html#cutting-a-polygon-with-a-plane">step 21</a>. They
+disappear behind pillars and under the bridge without any sorting.</p>
+<aside class="recap">
+<p><a href="../21-clipping/index.html#cutting-a-polygon-with-a-plane">Step 21: Planes and clipping</a>. Clipping cuts off the parts of a triangle that are outside the view, so that everything left is safe to project and fill.</p>
+</aside>
+
+<h2>The whole thing</h2>
+<p>Here is every step of Part 5 at once: a level made of brushes, compiled into a tree and sealed, with
+visibility and light worked out in advance; a hull to walk around in; and spans of cached surfaces, each pixel drawn once.
+Find the five gems.</p>
+<aside class="recap">
+<p><a href="../24-brushes/index.html#brushes">Step 24: Brushes and a 3D BSP</a>. Brushes are the solid blocks the level is built from. The compiler turns them into faces and a BSP tree.</p>
+<p><a href="../25-collision/index.html#shrink-the-player-grow-the-world">Step 25: Moving in 3D</a>. The hull is a second tree in which every brush is bigger by half a player, so that the player can be treated as a point.</p>
+<p><a href="../26-lightmaps/index.html#a-coarse-grid">Step 26: Lightmaps</a>. Lightmaps hold the light and shadows, worked out before you play.</p>
+<p><a href="../27-pvs/index.html#what-can-be-seen-through-two-portals">Step 27: Potentially visible sets</a>. The PVS (potentially visible set) lists, for each leaf, the other leaves you might see from there.</p>
+</aside>
+
+<figure class="demo">
+  <div class="game" id="g-game">
+    <canvas class="view pixels" id="g-view" width="320" height="200"></canvas>
+    <canvas class="minimap" id="g-map" width="240" height="240"></canvas>
+  </div>
+  <div class="controls">
+    <label>draw with <select id="g-how">
+      <option value="edges">edge-sorted spans</option>
+      <option value="z">z-buffer</option>
+    </select></label>
+    <label><input type="checkbox" id="g-flat"> show surfaces</label>
+    <label><input type="checkbox" id="g-mouse"> mouse look (click the view; <kbd>Esc</kbd> to release)</label>
+  </div>
+  <div class="readout" id="g-readout"></div>
+  <figcaption><kbd>W</kbd> <kbd>S</kbd> <kbd>A</kbd> <kbd>D</kbd> to walk, <kbd>Space</kbd> to jump, arrows or the mouse to
+  look, <kbd>R</kbd> to start again. The gems are the yellow dots on the map, on several floors.</figcaption>
+</figure>
+
+<div class="try">
+<ul>
+  <li>Switch between the two ways of drawing. The picture is the same. The count of pixels tested isn't. Look at the time, too:
+  in your browser the z-buffer probably wins. A comparison costs next to nothing today, and keeping lists in order costs more. In 1996 it
+  was the other way round.</li>
+  <li>Tick <em>show surfaces</em>, then walk along a wall. Watch how a surface is cut by the edges of nearer ones.</li>
+  <li>Beat your own time. All the tricks from <a href="../25-collision/index.html#gravity-friction-and-jumping">step 25</a> work.</li>
+  <li>Edit <code>level.js</code>. Carve another room, add a ramp, move a lamp. Everything else follows by itself. If you open a hole to the outside,
+  the browser's console tells you the level leaks.</li>
+</ul>
+<aside class="recap">
+<p><a href="../25-collision/index.html#hulls-and-a-famous-bug">Step 25: Moving in 3D</a>. Get running, hold <kbd>Space</kbd>, let go of <kbd>W</kbd>, hold <kbd>D</kbd> and turn smoothly to the right. Each jump makes you a little faster than you can run.</p>
+</aside>
+</div>
+
+<aside class="retro quake">
+<h3>The edge list, and the end of an era</h3>
+<p>This is Quake's <code>R_ScanEdges</code>. Two neighbouring faces share one entry in its edge table, with one surface closing and
+another opening at the same place, so there's only half as much to sort. Doors and lifts, which move but are made of brushes, join the same
+edge list. Where the BSP order can't help with those, the sweep compares 1/z at the edge, computed from the same
+gradients we use for texturing.</p>
+<p>Michael Abrash described how they got there in a series of articles while Quake was being made, later collected in his
+<em>Graphics Programming Black Book</em>. They tried the z-buffer, the painter's algorithm, front-to-back drawing with
+span clipping as in Doom, and several others. The edge list won not because it was the fastest on average but because its worst cases were
+the least bad. A frame rate that never collapses was worth more than one that's sometimes very high.</p>
+<p>It was a masterpiece for a machine that was about to disappear. In January 1997, half a year after the game, id released GLQuake for
+3D cards. The hardware did the texturing, the perspective, the filtering and the z-buffer, and the edge lists, the 16-pixel
+divisions and the surface cache were all switched off. The BSP tree, the PVS (<a href="../27-pvs/index.html#what-can-be-seen-through-two-portals">step 27</a>'s visible sets), the hulls and the lightmaps stayed.</p>
+</aside>
+
+<h2>What we have</h2>
+<p>That's Part 5. It started from a camera with one more angle, and nearly everything after that was one idea used over and over:
+the signed distance from a point to a plane. It clipped polygons to the screen, turned brushes into faces, removed what was
+buried, built the tree, told air from rock, stopped the player, cast shadows, found portals and narrowed the view through
+them.</p>
+<p>A good deal of Quake isn't here. Its monsters are <em>alias models</em>, a few hundred triangles with their corners stored for each
+frame of the animation, drawn like our gems with a texture and a z-test. Particles are single pixels, or a few, with a depth
+test. Water is a surface whose texture coordinates are bent by a sine wave. The sky is two textures sliding over each other. And all of
+it ran as a server and clients, even for one player, which is why Quake could be played over the internet and
+its successors made that a way of life. Each of those builds on something you've now seen.</p>
+<p>From one ray per column on a grid of cubes, in <a href="../05-dda/index.html#the-algorithm">step 5</a>, to this, the whole series is still drawing with nothing but
+arithmetic, one pixel at a time. Today a graphics card does the last part, and it does it with the same
+equations: a camera matrix, clipping, 1/v, s/v and t/v, and a z-buffer. Open any modern engine and you'll find
+old friends.</p>
+<aside class="recap">
+<p><a href="../05-dda/index.html#the-algorithm">Step 5: DDA grid traversal</a>. There, a level was a grid of cells, and we sent one ray for each of the 320 columns of the screen from one grid line to the next until it hit a wall.</p>
+</aside>
+</article>
+
+<nav class="steps-nav bottom">
+  <a href="../27-pvs/index.html">← Step 27: Potentially visible sets</a>
+  <a href="../../index.html">↑ Contents</a>
+</nav>
+
+<script src="../../common/diagram.js"></script>
+<script src="math3d.js"></script>
+<script src="camera.js"></script>
+<script src="raster.js"></script>
+<script src="colormap.js"></script>
+<script src="textures.js"></script>
+<script src="brushes.js"></script>
+<script src="bsp3d.js"></script>
+<script src="level.js"></script>
+<script src="renderer3d.js"></script>
+<script src="trace.js"></script>
+<script src="player.js"></script>
+<script src="lightmap.js"></script>
+<script src="vis.js"></script>
+<script src="edges.js"></script>
+<script src="gems.js"></script>
+<script src="../../common/diagram3d.js"></script>
+<script src="demo.js"></script>
+</body>
+</html>
