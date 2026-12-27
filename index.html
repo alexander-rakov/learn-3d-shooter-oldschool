@@ -88,11 +88,26 @@ clock. What a great time to learn new things!</p>
   <li><a href="steps/19-visplanes/index.html">Visplanes and lighting</a>: floors and ceilings as spans, 256 colours and a COLORMAP, light that fades with distance, a sky. <em>1993: “no more visplanes”, PLAYPAL.</em></li>
 </ol>
 
+<h2>Part 5: True 3D, like Quake</h2>
+<ol class="toc" start="20">
+  <li><a href="steps/20-camera3d/index.html">A camera that looks up</a>: yaw and pitch, three axes, a 3 × 3 matrix, a wireframe room to fly through. <em>1996: vpn, vright and vup.</em></li>
+  <li><a href="steps/21-clipping/index.html">Planes and clipping</a>: signed distance, the 3D cross product, cutting polygons to the view frustum. <em>1996: cached edges.</em></li>
+  <li><a href="steps/22-texturing/index.html">Filling and texturing polygons</a>: pixel centres, texture axes, 1/v in two directions, a division every 16 pixels. <em>1996: getting the division for free.</em></li>
+  <li><a href="steps/23-zbuffer/index.html">The z-buffer</a>: a depth for every pixel, what the painter's algorithm can't do, overdraw. <em>1996: written for walls, read for monsters.</em></li>
+  <li><a href="steps/24-brushes/index.html">Brushes and a 3D BSP</a>: levels built from solid blocks, and a compiler that turns them into polygons and a tree. <em>1996: qbsp.</em></li>
+  <li><a href="steps/25-collision/index.html">Moving in 3D</a>: tracing lines through the tree, a player as a point, sliding, stairs, gravity, jumping. <em>1996: hulls and bunny hopping.</em></li>
+  <li><a href="steps/26-lightmaps/index.html">Lightmaps</a>: baked light with shadows, a surface cache, a lamp you can move. <em>1996: light styles.</em></li>
+  <li><a href="steps/27-pvs/index.html">Potentially visible sets</a>: portals, leaks, and working out in advance what can be seen from where. <em>1996: vis.</em></li>
+  <li><a href="steps/28-edges/index.html">Edge-sorted spans</a>: every pixel drawn once without asking the z-buffer, and the finished level to explore. <em>1996: the edge list, and GLQuake.</em></li>
+</ol>
+
 <p style="margin-top:3rem;color:var(--muted)">Controls in the game demos: click the view first, then
 <kbd>↑</kbd> <kbd>↓</kbd> / <kbd>W</kbd> <kbd>S</kbd> to move, <kbd>←</kbd> <kbd>→</kbd> to turn,
 <kbd>A</kbd> <kbd>D</kbd> to strafe (from step 8), <kbd>Shift</kbd> to run, <kbd>E</kbd> to open doors
 (from step 12), <kbd>Space</kbd> to fire and <kbd>R</kbd> to restart (from step 13), <kbd>M</kbd> for the
-map (step 14).</p>
+map (step 14).
+From step 20 on, the arrow keys or dragging look around, <kbd>E</kbd> <kbd>Q</kbd> fly up and down, and
+<kbd>Space</kbd> jumps (from step 25).</p>
 </div>
 </body>
 </html>
