@@ -131,6 +131,7 @@ aside.retro::before {
   margin: 0.7rem 0 0.2rem;
 }
 aside.retro.doom::before { content: "How Doom did it in 1993"; }
+aside.retro.quake::before { content: "How Quake did it in 1996"; }
 aside.retro h3 { margin-top: 0.6rem; }
 
 aside.note {

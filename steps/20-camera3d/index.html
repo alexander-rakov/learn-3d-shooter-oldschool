@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A camera that looks up</title>
+<link rel="stylesheet" href="../../common/style.css">
+</head>
+<body>
+<nav class="steps-nav">
+  <a href="../19-visplanes/index.html">← Step 19: Visplanes and lighting</a>
+  <a href="../../index.html">↑ Contents</a>
+  <a href="../21-clipping/index.html">Step 21: Planes and clipping →</a>
+</nav>
+
+<article>
+<p class="kicker">Part 5 · Step 20</p>
+<h1>A camera that looks up</h1>
+<p class="lede">Everything so far has been a map with heights attached. From here on the world has three
+equal dimensions, and the camera can look up and down. That takes a third axis, a 3 × 3 matrix instead
+of a 2 × 2 one, and very little else: the projection is step 3's, done twice.</p>
+
+<h2>What Doom couldn't do</h2>
+<p>Look back at what Part 4 relied on. Every wall was vertical, so a wall column had one depth. Every
+floor was horizontal, so a floor row had one depth. Every spot on the map had one floor and one ceiling,
+so there was never a room above a room. And you could never tilt your head, because then walls and floors
+would stop lining up with columns and rows. Quake (1996) dropped all four rules at once. A level is
+flat polygons, at any angle, anywhere, seen from any direction. That's what
+Part 5 builds, and at the end you'll walk over a bridge and then under it.</p>
+
+<h2>Three coordinates</h2>
+<p>We keep Part 4's map, <code>x</code> to the right and <code>y</code> down the page, and make its
+heights the third coordinate: <code>z</code> points up. A point or a vector is now
+<code>[x, y, z]</code>, and nearly everything from step 1 works with one more term:</p>
+<pre><code>function add(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
+function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }</code></pre>
+<p>The dot product still means the same thing: <code>a · b</code> is
+<code>|a|·|b|·cos θ</code>, and if <code>b</code> has length 1, it's how far <code>a</code> reaches
+along <code>b</code>. That second meaning does all the work on this page.</p>
+
+<h2>Two angles, three axes</h2>
+<p>Step 3's camera was a direction <code>d</code> and a vector <code>p</code> to its right. Now it
+needs one more, for up. We call them <code>fwd</code>, <code>right</code> and <code>up</code>. All three
+have length 1, and each is at right angles to the other two.</p>
+<p>They come from two angles. <strong>Yaw</strong> is the angle we've always had, turning on the map.
+<strong>Pitch</strong> is how far you look up (positive) or down (negative). Start with
+yaw alone: <code>fwd</code> is <code>(cos yaw, sin yaw, 0)</code> as in step 2, <code>right</code> is its
+<code>perp</code>, and <code>up</code> is straight up. Now tilt. That's a rotation from step 2 again, but
+in the vertical plane that contains <code>fwd</code> and <code>up</code>: <code>fwd</code> keeps
+<code>cos pitch</code> of its length on the map and gains <code>sin pitch</code> of height, and
+<code>up</code> leans back by the same angle. <code>right</code> is the axis we tilt around, so it
+doesn't move.</p>
+<pre><code>const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+cam.fwd   = [cp * cy, cp * sy, sp];
+cam.right = [-sy, cy, 0];                // perp of (cos yaw, sin yaw)
+cam.up    = [-sp * cy, -sp * sy, cp];</code></pre>
+<p>A third angle, roll, would lean your head sideways. We leave it at zero. We also stop the pitch just
+short of straight up, or you could bend over backwards and see the world upside down.</p>
+
+<h2>Camera space, without inverting anything</h2>
+<p>Given a point <code>q</code> in the world, how far is it to the right of the eye, above it, and in
+front of it? In step 3 that meant inverting the matrix M whose columns were the camera's axes. The
+matrix is 3 × 3 now, but the inverse has become easier. The axes have length 1 and are at right
+angles, so “how far along this axis?” is one dot product:</p>
+<math display="block"><mtable class="mat"><mtr><mtd><mi>u</mi></mtd></mtr><mtr><mtd><mi>w</mi></mtd></mtr><mtr><mtd><mi>v</mi></mtd></mtr></mtable><mo>=</mo><mtable class="mat"><mtr><mtd><msub><mi>right</mi><mi>x</mi></msub></mtd><mtd><msub><mi>right</mi><mi>y</mi></msub></mtd><mtd><msub><mi>right</mi><mi>z</mi></msub></mtd></mtr><mtr><mtd><msub><mi>up</mi><mi>x</mi></msub></mtd><mtd><msub><mi>up</mi><mi>y</mi></msub></mtd><mtd><msub><mi>up</mi><mi>z</mi></msub></mtd></mtr><mtr><mtd><msub><mi>fwd</mi><mi>x</mi></msub></mtd><mtd><msub><mi>fwd</mi><mi>y</mi></msub></mtd><mtd><msub><mi>fwd</mi><mi>z</mi></msub></mtd></mtr></mtable><mo>⋅</mo><mo>(</mo><mrow><mi>q</mi><mo>−</mo><mi>pos</mi></mrow><mo>)</mo></math>
+<pre><code>function toCamera(cam, p) {
+  const r = sub(p, cam.pos);
+  return [dot(r, cam.right), dot(r, cam.up), dot(r, cam.fwd)];   // [u, w, v]
+}</code></pre>
+<p>The axes were the <em>columns</em> of M, and here they are the <em>rows</em>. Swapping rows and columns is
+called transposing, and for any matrix made of perpendicular unit vectors (any pure rotation) the
+transpose <em>is</em> the inverse. We keep the letters from Part 1: <code>v</code> is depth and
+<code>u</code> is sideways, now in plain world units. <code>w</code>, the height above the line of sight,
+is new.</p>
+
+<h2>Projection, twice</h2>
+<p>Step 3 found that a point lands at a screen position proportional to <code>u / v</code>. Heights work the
+same way. The only new part is the minus sign, because <code>w</code> grows upwards and screen rows count
+downwards:</p>
+<p class="math">x = W/2 + f · u / v &nbsp;&nbsp;&nbsp;&nbsp; y = H/2 − f · w / v</p>
+<p><code>f</code> is the distance from the eye to the screen, measured in pixels. It sets the field of view:
+<code>f = (W/2) / tan(FOV/2)</code>, the same triangle as in step 3. We use 90° in this part, so on a
+320-pixel screen <code>f</code> is 160. It's also step 6's <code>projScale</code> under
+another name, and since pixels are square, one <code>f</code> serves both directions.</p>
+
+<figure class="demo">
+  <canvas id="a-canvas" width="640" height="340"></canvas>
+  <div class="controls">
+    <label>yaw <input type="range" id="a-yaw" min="-90" max="90" step="1" value="-20" data-unit="°"><output for="a-yaw"></output></label>
+    <label>pitch <input type="range" id="a-pitch" min="-80" max="80" step="1" value="15" data-unit="°"><output for="a-pitch"></output></label>
+    <label>point y <input type="range" id="a-side" min="-2" max="2" step="0.05" value="0.6"><output for="a-side"></output></label>
+    <label>point z <input type="range" id="a-height" min="-1" max="2.5" step="0.05" value="1.4"><output for="a-height"></output></label>
+  </div>
+  <div class="readout" id="a-readout"></div>
+  <figcaption>A camera seen from outside (drag to walk round it), with its three axes
+  <span style="color:#ef476f">fwd</span>, <span style="color:#06d6a0">right</span> and
+  <span style="color:#4cc9f0">up</span>, and the screen as a window in front of the eye. The dashed path
+  to the white point goes <code>v</code> along fwd, then <code>u</code> along right, then <code>w</code>
+  along up. The inset is what the camera sees.</figcaption>
+</figure>
+
+<h2>A wireframe world</h2>
+<p>That's enough for a first look. A straight line in the world is still straight on
+screen, so to draw the edges of a box we project its corners and join them with lines. One thing
+can go wrong, and we've met it before: a corner behind the eye has a negative <code>v</code>,
+and dividing by it throws it to the wrong side of the screen. Step 16's fix still
+works. Find where the edge crosses the near plane, and draw only the part beyond it:</p>
+<pre><code>const f = (NEAR - a[2]) / (b[2] - a[2]);
+if (a[2] &lt; NEAR) a = lerp(a, b, f);      // all three coordinates move together</code></pre>
+
+<figure class="demo">
+  <div class="game" id="g-game">
+    <canvas class="view" id="g-view" width="640" height="400"></canvas>
+  </div>
+  <div class="controls">
+    <label>FOV <input type="range" id="g-fov" min="40" max="130" step="1" value="90" data-unit="°"><output for="g-fov"></output></label>
+    <label><input type="checkbox" id="g-clip" checked> clip at the near plane</label>
+  </div>
+  <div class="readout" id="g-readout"></div>
+  <figcaption>Fly around. Click the view, then <kbd>W</kbd> <kbd>S</kbd> <kbd>A</kbd> <kbd>D</kbd> to move,
+  <kbd>E</kbd> <kbd>Q</kbd> to rise and sink, arrow keys or dragging to look, <kbd>Shift</kbd> to go
+  faster. You move in the direction you look, so looking up and pressing <kbd>W</kbd> climbs.</figcaption>
+</figure>
+
+<div class="try">
+<ul>
+  <li>Fly over the bridge, then under it. Nothing in the code treats that as special.</li>
+  <li>Look straight down on the room and turn. The map from Parts 1 to 4 was this view all along.</li>
+  <li>Look up while standing near a column. Its vertical edges lean together on screen. In Doom they never
+  could.</li>
+  <li>Untick the clipping and fly into the middle of the room. Edges that pass behind you shoot across the
+  screen.</li>
+</ul>
+</div>
+
+<aside class="retro quake">
+<h3>vpn, vright and vup</h3>
+<p>Quake keeps exactly these three vectors in global variables called <code>vpn</code> (view plane
+normal, our <code>fwd</code>), <code>vright</code> and <code>vup</code>. <code>AngleVectors</code> makes them
+from pitch, yaw and roll, and <code>TransformVector</code> is our <code>toCamera</code>: subtract the
+eye's position, take three dot products. Quake does use roll: the view leans a little when you
+strafe, and falls over when you die.</p>
+<p>This is also where the fixed-point numbers of 1992 and 1993 end. A 386 or 486SX had no floating-point unit,
+so Wolfenstein 3D and Doom did their arithmetic in integers. Quake demanded a processor that had one, and was tuned for the
+Pentium, whose floating-point multiply was faster than its integer multiply. In a fully 3D world, where
+values can be anything from tiny slopes to distances across a level, that also spared the programmers a lot of
+worry about overflow and precision.</p>
+</aside>
+
+<h2>Next</h2>
+<p>Lines were easy to cut at the near plane, because a line has two ends. Before we can fill polygons we have to
+cut those too, and not only at the near plane but at all four edges of the screen. The tool for that is
+the plane, which turns out to be the main character of the rest of Part 5.</p>
+</article>
+
+<nav class="steps-nav bottom">
+  <a href="../19-visplanes/index.html">← Step 19: Visplanes and lighting</a>
+  <a href="../21-clipping/index.html">Step 21: Planes and clipping →</a>
+</nav>
+
+<script src="../../common/diagram.js"></script>
+<script src="math3d.js"></script>
+<script src="camera.js"></script>
+<script src="../../common/diagram3d.js"></script>
+<script src="demo.js"></script>
+</body>
+</html>
