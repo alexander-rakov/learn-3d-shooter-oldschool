@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moving in 3D</title>
+<link rel="stylesheet" href="../../common/style.css">
+</head>
+<body>
+<nav class="steps-nav">
+  <a href="../24-brushes/index.html">← Step 24: Brushes and a 3D BSP</a>
+  <a href="../../index.html">↑ Contents</a>
+  <a href="../26-lightmaps/index.html">Step 26: Lightmaps →</a>
+</nav>
+
+<article>
+<p class="kicker">Part 5 · Step 25</p>
+<h1>Moving in 3D</h1>
+<p class="lede">Now the level gets solid. We follow a line through the BSP tree to see what it hits, and then
+find a way to treat the whole player as a single point. Sliding, stairs, ramps, falling and jumping all
+come out of that one question: how far can I go?</p>
+
+<h2>A line through the tree</h2>
+<p>Step 8 tested the player's box against grid cells, and step 15 against lines on a map. In a level made of planes
+we have the BSP tree, which already knows which places are solid. What we need is a
+<strong>trace</strong>: go from <code>a</code> to <code>b</code> in a straight line, and tell me where I
+first enter rock.</p>
+<p>Start at the root. If both ends are on the same side of the node's plane, only that side matters, so go down
+there. If they're on different sides, the line crosses the plane. Cut it in two at the crossing, with step 21's fraction,
+and trace the near part first. If it hits nothing, trace the far part.</p>
+<pre><code>if (d1 &gt;= 0 &amp;&amp; d2 &gt;= 0) return walkTrace(node.front, …);     // all in front
+if (d1 &lt; 0 &amp;&amp; d2 &lt; 0)   return walkTrace(node.back, …);      // all behind
+const f = d1 / (d1 - d2), mid = lerp(p1, p2, f);
+return walkTrace(near side, p1 → mid) || walkTrace(far side, mid → p2);</code></pre>
+<p>When we arrive in a solid leaf, that's the hit. The plane we crossed last is the surface we ran into, and its
+normal is what we need for sliding. Compare this with DDA in step 5. That walked a line through the cells of a grid,
+nearest first. This walks a line through the leaves of a tree, nearest first.</p>
+
+<h2>Shrink the player, grow the world</h2>
+<p>That works for a point. A player is a box. We could trace all eight corners, but then a thin post could slip
+between them.</p>
+<p>There's a much nicer way. A box touches a wall exactly when its <em>centre</em> gets within half a box of it. So
+instead of moving a box through the level, move its centre, a point, through a level in which every brush has
+been made bigger by half a box. The answer is the same.</p>
+<p>Growing a brush is easy because it's only planes: move each one outwards. How far? As far as the box reaches from
+its origin towards the brush, which depends on the plane's angle. For each axis, take whichever end of
+the box touches first:</p>
+<pre><code>let reach = 0;
+for (let i = 0; i &lt; 3; i++) reach += n[i] * (n[i] &gt; 0 ? min[i] : max[i]);
+return { n, d: d - reach };</code></pre>
+<p>(At a sharp corner, moving the planes out makes the tip stick out too far. So we first add the sides of the brush's
+bounding box as extra planes, which blunt it in the right place.)</p>
+<p>Then run step 24's compiler on the grown brushes. The result is a second BSP tree, called a <strong>hull</strong>,
+that we never draw. We trace points through it.</p>
+
+<figure class="demo">
+  <canvas id="h-canvas" width="640" height="320"></canvas>
+  <div class="controls">
+    <label><input type="checkbox" id="h-grow" checked> show grown brushes</label>
+    <label>player size <input type="range" id="h-size" min="0" max="1.2" step="0.05" value="0.6"><output for="h-size"></output></label>
+  </div>
+  <div class="readout" id="h-readout"></div>
+  <figcaption>From above. Drag the start and the end of the move. The <span style="color:#06d6a0">green</span> box is
+  where the player stops. Its middle stops exactly at the edge of a grown brush (blue), which is just when the box
+  touches the real one.</figcaption>
+</figure>
+
+<h2>Sliding</h2>
+<p>Running into a wall at an angle shouldn't stop you dead. Remove the part of the velocity that goes into the wall and
+keep the rest. In step 8 that meant treating <code>x</code> and <code>y</code> separately. With a
+normal, it works for any surface: <code>v · n</code> is how much of the velocity goes along the normal, so
+take that much off.</p>
+<p class="math">v′ = v − (v · n) · n</p>
+<p>Then trace again with the new velocity and the time that's left, and repeat, up to four times. If the new direction runs into a
+<em>second</em> wall we've already touched, we're in a corner, and the only way left is along the crease where the two meet.
+The crease lies in both planes, so it's at right angles to both normals. That's their cross product.</p>
+<p>A ramp needs no code of its own. It's a surface with a normal, and sliding along it takes you up. A surface counts as
+floor if its normal points mostly upwards (<code>n<sub>z</sub> &gt; 0.7</code>, a slope of about 45°).
+Anything steeper is a wall.</p>
+
+<h2>Stairs</h2>
+<p>A step is a small wall, and it stops you. So whenever you walk, we try the move twice: once as it is, and once
+starting a little higher up, a step's height, and then settled back down. Whichever got further wins. The eye
+glides up to its new height instead of jumping, as in step 17.</p>
+
+<h2>Gravity, friction and jumping</h2>
+<p>The player has a velocity now, not just a position, and every frame something changes it:</p>
+<ul>
+  <li><strong>Gravity</strong>: in the air, subtract <code>12.5 · dt</code> from the vertical speed.</li>
+  <li><strong>Jumping</strong>: on the ground, set the vertical speed to 4.2. That lifts you by about 0.7.</li>
+  <li><strong>Friction</strong>: on the ground, lose a fixed share of your speed every second. That's why you don't stop at once.</li>
+  <li><strong>Acceleration</strong>: pushing a key adds speed in that direction, up to a limit.</li>
+</ul>
+<p>To find out if we're on the ground, trace a tiny distance down. If that hits a surface with a floor-like normal, we
+are.</p>
+
+<figure class="demo">
+  <div class="game" id="g-game">
+    <canvas class="view pixels" id="g-view" width="320" height="200"></canvas>
+    <canvas class="minimap" id="g-map" width="240" height="240"></canvas>
+  </div>
+  <div class="controls">
+    <label><input type="checkbox" id="g-mouse"> mouse look (click the view; <kbd>Esc</kbd> to release)</label>
+    <label><input type="checkbox" id="g-ghost"> ghost: fly through everything</label>
+  </div>
+  <div class="readout" id="g-readout"></div>
+  <figcaption><kbd>W</kbd> <kbd>S</kbd> <kbd>A</kbd> <kbd>D</kbd> to walk, <kbd>Space</kbd> to jump, arrows or
+  the mouse to look, <kbd>Shift</kbd> to walk slowly.</figcaption>
+</figure>
+
+<div class="try">
+<ul>
+  <li>Take the round trip. Go up the ramp in the hall, across the bridge, through the upper room, down the long ramp,
+  through the vault and the crypt, and back up the stairs. You'll have walked under the upper room, then under the bridge.</li>
+  <li>Jump off the bridge. Then try to jump back up.</li>
+  <li>In the vault, climb the crates. The small one is a jump, and so is the big one, from on top of the small one.</li>
+  <li>Walk into the sides of the pyramid in the upper room. They're too steep to stand on, so you slide along them.</li>
+  <li>Get running with <kbd>W</kbd>, then hold <kbd>Space</kbd> to keep jumping, let go of <kbd>W</kbd>, hold
+  <kbd>D</kbd> and turn smoothly to the right. Watch the speed. It goes past 5. The box below explains why.</li>
+</ul>
+</div>
+
+<aside class="retro quake">
+<h3>Hulls, and a famous bug</h3>
+<p>Quake's levels ship with three trees. Hull 0 is the drawing tree, used for things with no size, such as bullets. Hull 1
+is grown for things the size of a player, 32 × 32 × 56 units, and hull 2 for big monsters. Everything in the game uses
+one of the three, which is why Quake's monsters come in so few sizes as far as walls are concerned. Our trace is
+<code>SV_RecursiveHullCheck</code>, and the moves are <code>SV_FlyMove</code> and <code>SV_WalkMove</code>.</p>
+<p>Our numbers are Quake's, divided by 64: a running speed of 320 units per second, gravity 800, a jump of 270, steps up
+to 18, and the 0.7 for slopes.</p>
+<p>The last item in the list above is Quake's best-known accident. In the air, the code limits how much speed you can add
+<em>in the direction you're pushing</em>, not your speed overall. Push sideways while you turn, and that
+direction always has room for a little more. Land and jump again at once, and friction hardly gets to act. Players
+found that this <strong>strafe jumping</strong> and <strong>bunny hopping</strong> could make them far faster than the game's top speed. It became a skill,
+then a sport, and later games kept it on purpose. It's all in our <code>accelerate</code>, in two lines.</p>
+</aside>
+
+<h2>Next</h2>
+<p>The level is solid, but it's lit like an office. Every wall facing the same way has the same
+brightness. Quake is remembered for its darkness, for pools of light and real shadows, and all of them were worked out before the
+game began.</p>
+</article>
+
+<nav class="steps-nav bottom">
+  <a href="../24-brushes/index.html">← Step 24: Brushes and a 3D BSP</a>
+  <a href="../26-lightmaps/index.html">Step 26: Lightmaps →</a>
+</nav>
+
+<script src="../../common/diagram.js"></script>
+<script src="math3d.js"></script>
+<script src="camera.js"></script>
+<script src="raster.js"></script>
+<script src="textures.js"></script>
+<script src="brushes.js"></script>
+<script src="bsp3d.js"></script>
+<script src="level.js"></script>
+<script src="renderer3d.js"></script>
+<script src="trace.js"></script>
+<script src="player.js"></script>
+<script src="../../common/diagram3d.js"></script>
+<script src="demo.js"></script>
+</body>
+</html>
