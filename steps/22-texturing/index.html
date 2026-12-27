@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Filling and texturing polygons</title>
+<link rel="stylesheet" href="../../common/style.css">
+</head>
+<body>
+<nav class="steps-nav">
+  <a href="../21-clipping/index.html">← Step 21: Planes and clipping</a>
+  <a href="../../index.html">↑ Contents</a>
+  <a href="../23-zbuffer/index.html">Step 23: The z-buffer →</a>
+</nav>
+
+<article>
+<p class="kicker">Part 5 · Step 22</p>
+<h1>Filling and texturing polygons</h1>
+<p class="lede">A clipped polygon goes in, textured pixels come out. Step 16 showed that one over depth is linear
+across a wall. It turns out to be linear across any flat surface, in both screen directions, and that
+gives us a texture mapper in about fifty lines. Then we'll make it cheaper, the way Quake did.</p>
+
+<h2>Which pixels?</h2>
+<p>After clipping and projecting, we have a convex polygon on the screen, its corners clockwise. We fill it
+row by row. In each row a convex polygon covers one unbroken run of pixels, a <em>span</em>, so all we
+need is where each span starts and ends.</p>
+<p>The clockwise order hands us that. Going clockwise, with <code>y</code> pointing down, edges
+that go <em>down</em> are on the right side of the polygon and edges that go <em>up</em> are on the
+left. So walk each edge once, a row at a time, stepping <code>x</code> by a constant slope, and
+store it in <code>spanRight[y]</code> or <code>spanLeft[y]</code>.</p>
+<p>What about pixels that are only partly covered? The rule has to be strict, or neighbouring polygons will leave
+gaps or fight over pixels: <strong>a pixel belongs to a polygon if its centre is inside it</strong>. The
+centre of pixel <code>x</code> is at <code>x + 0.5</code>, so the first pixel right of an edge at position
+<code>e</code> is <code>ceil(e − 0.5)</code>. Used for both ends of the span, with the right end
+excluded, this gives every pixel along a shared edge to exactly one of the two polygons.</p>
+
+<figure class="demo">
+  <canvas id="p-canvas" width="640" height="280"></canvas>
+  <div class="readout" id="p-readout"></div>
+  <figcaption>Two triangles on a very coarse screen; drag the corners. Each dot is a pixel's centre. However you drag them,
+  no pixel along the shared edge is missed.</figcaption>
+</figure>
+
+<h2>Texture coordinates from a dot product</h2>
+<p>In the raycaster, the texture column was “how far along the wall”. For a polygon at any angle we need two
+such numbers, <code>s</code> and <code>t</code>. Quake's answer: each surface has two <strong>texture
+axes</strong>, and</p>
+<p class="math">s = p · sAxis + s<sub>0</sub> &nbsp;&nbsp;&nbsp;&nbsp; t = p · tAxis + t<sub>0</sub></p>
+<p>Two projections again. We could choose the axes for every surface by hand, but there's a good default: find
+the axis the normal is closest to, and project the texture straight along it. A floor gets
+<code>s = 64·x</code>, <code>t = 64·y</code>; a wall gets its horizontal coordinate and
+<code>−64·z</code>, so that <code>t</code> runs down from the top. Textures on neighbouring
+walls and floors line up by themselves, because they're all cut from the same grid. A slope gets a
+slightly stretched texture, which looks fine.</p>
+
+<h2>1/v is linear on any plane</h2>
+<p>Step 16 derived this for a wall seen from above. In 3D the derivation is even shorter. Every pixel has a ray
+through it, which in camera space is</p>
+<p class="math">ray = (x′, y′, 1) &nbsp;&nbsp;with&nbsp;&nbsp; x′ = (x − W/2) / f, &nbsp; y′ = (H/2 − y) / f</p>
+<p>and the point we see through that pixel is <code>v · ray</code>, for some depth <code>v</code>. (Its third
+coordinate is <code>v</code>, as it should be.) That point lies on the polygon's plane. Writing the plane
+in camera space as <code>n · p = D</code>, with <code>D</code> measured from the eye:</p>
+<p class="math">n · (v · ray) = D &nbsp;&nbsp;⇒&nbsp;&nbsp; 1/v = (n / D) · ray</p>
+<p>A fixed vector times <code>ray</code>. And <code>ray</code> changes by the same amount from one pixel
+to the next, to the right or down. So <code>1/v</code> does too. Now the texture. With
+<code>s<sub>eye</sub></code> the value <code>s</code> would have at the eye,</p>
+<p class="math">s = sAxis · (v · ray) + s<sub>eye</sub> &nbsp;&nbsp;⇒&nbsp;&nbsp; s/v = sAxis · ray + s<sub>eye</sub> · 1/v</p>
+<p>which is linear as well, and so is <code>t/v</code>. So a whole polygon is described by nine
+numbers: the value of <code>1/v</code>, <code>s/v</code> and <code>t/v</code> at the top-left pixel,
+and how much each of them changes per pixel right and per pixel down. We get them from
+the plane, not from the corners, so it doesn't matter how many corners there are, or how clipping moved them.</p>
+<pre><code>let iz = g.iz + g.izX * x0 + g.izY * y;    // 1/v where the span starts; sz, tz too
+for (let x = x0; x &lt; x1; x++) {
+  const v = 1 / iz, s = sz * v, t = tz * v;
+  pixels[i++] = tex[((t &amp; 63) &lt;&lt; 6) | (s &amp; 63)];
+  iz += g.izX; sz += g.szX; tz += g.tzX;
+}</code></pre>
+<p><code>& 63</code> wraps the texture, as in step 10. The textures are Part 2's, but now stored row by row
+instead of column by column, because we read them along rows.</p>
+
+<h2>One division every 16 pixels</h2>
+<p>That loop has a division in it for every pixel. We don't notice, but in 1996 a division took as long as a dozen
+or more other operations. Wolfenstein and Doom avoided it because they never drew a run
+of pixels at varying depth. A tilted polygon gives us no such run.</p>
+<p>Leaving the division out, and stepping <code>s</code> and <code>t</code> themselves in a straight line, is the
+<em>affine</em> mapping of step 16. It's visibly wrong. But it's only badly wrong over long
+distances. Over a few pixels, a straight line is an excellent approximation of nearly any smooth curve. So: compute
+the exact <code>s</code> and <code>t</code> every 16 pixels, and go in a straight line in between.</p>
+
+<figure class="demo">
+  <canvas class="pixels" id="w-view" width="320" height="200"></canvas>
+  <div class="controls">
+    <label>mode <select id="w-mode">
+      <option value="affine">no division (affine)</option>
+      <option value="every" selected>divide every N pixels</option>
+      <option value="exact">divide at every pixel</option>
+    </select></label>
+    <label>N <input type="range" id="w-step" min="2" max="128" step="2" value="16"><output for="w-step"></output></label>
+    <label>turn <input type="range" id="w-turn" min="-80" max="80" step="1" value="58" data-unit="°"><output for="w-turn"></output></label>
+    <label>tilt <input type="range" id="w-tilt" min="-50" max="50" step="1" value="-8" data-unit="°"><output for="w-tilt"></output></label>
+  </div>
+  <div class="readout" id="w-readout"></div>
+  <figcaption>One long brick wall. In affine mode it's drawn as triangles, like early 3D hardware did, so the texture
+  breaks along the diagonal.</figcaption>
+</figure>
+
+<h2>A room</h2>
+<p>We still have no way of telling what's in front of what. But one kind of place doesn't need it: the inside of a
+<em>convex</em> room. No wall can hide another, so after back-face culling and clipping, every pixel belongs to exactly
+one polygon. Step 17's portal renderer used the same fact about convex sectors.</p>
+
+<figure class="demo">
+  <div class="game" id="g-game">
+    <canvas class="view pixels" id="g-view" width="320" height="200"></canvas>
+  </div>
+  <div class="controls">
+    <label><input type="checkbox" id="g-affine"> affine (as triangles)</label>
+  </div>
+  <div class="readout" id="g-readout"></div>
+  <figcaption>A house with a sloping roof, 7 polygons. <kbd>W</kbd> <kbd>S</kbd> <kbd>A</kbd> <kbd>D</kbd>
+  <kbd>E</kbd> <kbd>Q</kbd> to fly, arrows or dragging to look.</figcaption>
+</figure>
+
+<div class="try">
+<ul>
+  <li>In the first wall demo, set N to 16 and compare with exact. Can you see it? (The readout
+  counts a pixel as different even if it's off by a single texel, and these bricks are noisy.) Now try 128.</li>
+  <li>Set both turn and tilt to 0°, so that you face the wall squarely. All three modes agree, because the depth is the
+  same everywhere on it.</li>
+  <li>In the house, watch the count of pixels written. It's 64,000 from anywhere: 320 × 200, each exactly once.</li>
+  <li>Turn on affine mode in the house and look around. The floor swims.</li>
+</ul>
+</div>
+
+<aside class="retro quake">
+<h3>Getting the division for free</h3>
+<p>Quake's nine numbers are called <code>d_zistepu</code>, <code>d_sdivzstepu</code>, <code>d_ziorigin</code>
+and so on, and <code>D_CalcGradients</code> computes them from the plane as we do. The spans are drawn by
+<code>D_DrawSpans8</code>, which divides every 8 pixels, or by the assembly version that does it every 16.</p>
+<p>The assembly version hides the cost completely. On the Pentium a floating-point division takes long, but the
+integer half of the processor can keep working in the meantime. Michael Abrash, who wrote the inner
+loops, arranged the code so that the division for the <em>next</em> 16 pixels starts, and the current 16 are drawn
+while it runs. By the time they're done, so is the division.</p>
+<p>That trick needs a processor that can do both at once. The Cyrix 6x86 and AMD's chips of the
+time were as good as the Pentium at integer code, and fine for Doom, but noticeably slower at Quake. For
+a while, people chose processors by this one loop.</p>
+<p>The texture axes are Quake's too. In its level format, each surface points to a <code>texinfo</code> with an
+<code>s</code> and a <code>t</code> vector, and by default the map tools choose them by the nearest axis, which is
+why bricks on 45° walls in Quake look stretched.</p>
+</aside>
+
+<h2>Next</h2>
+<p>One convex room is not a level. Put a box in the middle of it, and something has to decide whether
+the box or the wall gets each pixel.</p>
+</article>
+
+<nav class="steps-nav bottom">
+  <a href="../21-clipping/index.html">← Step 21: Planes and clipping</a>
+  <a href="../23-zbuffer/index.html">Step 23: The z-buffer →</a>
+</nav>
+
+<script src="../../common/diagram.js"></script>
+<script src="math3d.js"></script>
+<script src="camera.js"></script>
+<script src="raster.js"></script>
+<script src="textures.js"></script>
+<script src="scene.js"></script>
+<script src="../../common/diagram3d.js"></script>
+<script src="demo.js"></script>
+</body>
+</html>
