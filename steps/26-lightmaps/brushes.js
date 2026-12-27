@@ -12,7 +12,9 @@
 
 function makeBrush(planes) {
   const brush = { planes, box: null };
-  brush.box = boundsOf(brushPolygons(brush).flatMap((f) => f.points));
+  const polygons = brushPolygons(brush);
+  if (polygons.length < 4) throw new Error('this brush is empty: one of its planes probably faces the wrong way');
+  brush.box = boundsOf(polygons.flatMap((f) => f.points));
   return brush;
 }
 
