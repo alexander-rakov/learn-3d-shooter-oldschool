@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lightmaps</title>
+<link rel="stylesheet" href="../../common/style.css">
+</head>
+<body>
+<nav class="steps-nav">
+  <a href="../25-collision/index.html">← Step 25: Moving in 3D</a>
+  <a href="../../index.html">↑ Contents</a>
+  <a href="../27-pvs/index.html">Step 27: Potentially visible sets →</a>
+</nav>
+
+<article>
+<p class="kicker">Part 5 · Step 26</p>
+<h1>Lightmaps</h1>
+<p class="lede">Light in Quake is worked out before you play. A program follows light from every lamp to every
+surface, notes how bright each spot is, and stores that as a second, very coarse texture: a lightmap. At run
+time, light costs next to nothing, because it's already in the walls.</p>
+
+<h2>Light with shadows</h2>
+<p>In step 19 light belonged to a sector. Every wall and floor in a room was equally bright, whatever stood in the way. We want lamps
+at points in space, with light that fades with distance and that solid things block.</p>
+<p>How bright is a point <code>p</code> on a surface, given a lamp? Three questions:</p>
+<ul>
+  <li><strong>How far?</strong> Light gets weaker with distance. We use Quake's rule: it falls in a straight line, from full
+  strength at the lamp to zero at the lamp's radius. (Real light falls with the square of the distance, but this is
+  easier for a level designer to control.)</li>
+  <li><strong>At what angle?</strong> Light that grazes a surface spreads over more of it. The brightness is
+  proportional to the cosine of the angle between the normal and the direction to the lamp, which is a dot product of two unit
+  vectors. Quake softens it to <code>½ + ½·cos</code>, so that no surface goes too dark.</li>
+  <li><strong>Is anything in the way?</strong> Trace a line from <code>p</code> to the lamp. If it hits rock, <code>p</code> is
+  in shadow. That's the same <code>trace</code> as in step 25, on the drawing tree. Step 13 did this to find out if a guard could see you.</li>
+</ul>
+<pre><code>const cos = dot(toLamp, face.plane.n) / dist;
+if (trace(root, p, lamp.pos).fraction &lt; 1) continue;                    // in shadow
+light[i] += lamp.power * (1 - dist / lamp.radius) * (0.5 + 0.5 * cos);</code></pre>
+<p>Add this up over all lamps, plus a little ambient light so that nothing is pitch black.</p>
+
+<h2>A coarse grid</h2>
+<p>Doing that for every texel would take a lot of time and memory. But light changes slowly across a wall. One sample every 16
+texels is enough, four per unit, blended smoothly in between. Each sample is called a <strong>luxel</strong>.
+A wall of 256 × 128 texels needs only 17 × 9 of them.</p>
+<p>The grid is laid out in the texture coordinates of step 22, so turning a sample back into a point in the world means running those
+backwards. <code>s</code> gives one coordinate, <code>t</code> another, and the plane's equation the third.</p>
+<p>The grid is a rectangle, and the face may not be, so some samples lie beyond the face's edge, perhaps inside the next
+wall. In there everything is dark, and the darkness would leak into the corner. So we ask <code>leafAt</code> whether a sample
+is in rock, and if so, pull it towards the middle of the face until it isn't.</p>
+
+<h2>The surface cache</h2>
+<p>Now each pixel needs a texel and a light level, and the light level has to be blended from four samples. Far
+too much work for the inner loop. But the result is the same every time we look at that wall. So do it once, for the whole
+face, and keep it:</p>
+<ol>
+  <li>The first time a face is drawn, make a new picture of its full size, its <strong>surface</strong>.</li>
+  <li>Go through it in blocks of 16 × 16 texels, one block per square of the light grid. Blend the light from the block's four
+  corners.</li>
+  <li>Look up every texel with its light level in the colormap, and store the result.</li>
+</ol>
+<p>The colormap is step 19's, with 64 light levels instead of 32. After that, the span loop reads from the surface. It gets
+<em>simpler</em> than before, with no wrapping around and no darkening:</p>
+<pre><code>pixels[i] = PALETTE[texels[(t | 0) * sw + (s | 0)]];</code></pre>
+<p>If the light on a wall changes, throw its surface away. It'll be rebuilt when it's next needed.</p>
+
+<figure class="demo">
+  <div class="game" id="g-game">
+    <canvas class="view pixels" id="g-view" width="320" height="200"></canvas>
+    <canvas class="minimap" id="g-map" width="240" height="240"></canvas>
+  </div>
+  <div class="controls">
+    <label>show <select id="g-mode">
+      <option value="both">texture × light</option>
+      <option value="light">light only</option>
+      <option value="texture">texture only</option>
+    </select></label>
+    <label>your lamp: height <input type="range" id="g-height" min="-1.3" max="4.8" step="0.1" value="1.2"><output for="g-height"></output></label>
+    <label>power <input type="range" id="g-power" min="0" max="3" step="0.1" value="0.9"><output for="g-power"></output></label>
+    <label><input type="checkbox" id="g-flicker"> flickers</label>
+    <label><input type="checkbox" id="g-others" checked> other lamps</label>
+    <label><input type="checkbox" id="g-mouse"> mouse look</label>
+  </div>
+  <canvas id="g-surface" width="640" height="224" style="margin-top:0.7rem"></canvas>
+  <div class="readout" id="g-readout"></div>
+  <figcaption>Walk and jump as in step 25. Drag <strong>your lamp</strong> on the map; its light is traced again as you move it. The strip
+  below shows the surface in the middle of your view.</figcaption>
+</figure>
+
+<div class="try">
+<ul>
+  <li>Turn off the other lamps and drag yours around the hall. The bridge, the column and the ramp throw shadows. Put the lamp
+  under the bridge, then above it.</li>
+  <li>Switch to <em>light only</em>. This is what the lightmaps contain. The edges of shadows are soft and a little
+  blocky, because the samples are so far apart.</li>
+  <li>Let your lamp flicker, and watch the number of surfaces built. Nothing is traced again. The lamp's share of
+  each sample was kept separately, and is only scaled before adding up.</li>
+  <li>Stand still. No surfaces are built at all. Turn round, and a few are.</li>
+</ul>
+</div>
+
+<aside class="retro quake">
+<h3>light, and D_CacheSurface</h3>
+<p>The third of Quake's map tools, after <code>qbsp</code> and <code>vis</code>, was called simply <code>light</code>. It works like
+our <code>lightFace</code>, with the same linear fading and the same half-softened cosine.</p>
+<p>The surface cache (<code>D_CacheSurface</code>) had about 600 KB at 320 × 200. That isn't a lot, so surfaces that hadn't been
+used for longest were thrown out, and distant surfaces were built from textures at a half, a quarter or an eighth of the size.
+Those smaller versions, <em>mipmaps</em>, also stop distant textures from shimmering, which ours do. It's also why qbsp cuts
+faces at 240 texels: it keeps each surface to a manageable size.</p>
+<p>A face can have up to four lightmaps, each belonging to a <em>light style</em>: a short string such as
+<code>mmamammmmommamammamma</code>, where every letter is a brightness, <code>a</code> dark and <code>m</code> normal, ten letters a second.
+That's where Quake's broken fluorescent tubes come from, and our flickering lamp works the same way. The string outlived the
+engine: Half-Life took it over, and it's still flickering in games made decades later. Moving lights, like the glow
+of a rocket, are added to the samples just before a surface is built, without shadows.</p>
+<p>With only 256 colours there were no shades to spare for coloured light, so in the original Quake all light is white. The last 32
+colours of the palette ignore the colormap and always glow, for things like lamps, fire and buttons.</p>
+</aside>
+
+<h2>Next</h2>
+<p>When you stand in the crypt, the renderer still walks through the whole tree and draws every room that happens to be in front of
+you, behind any number of walls. The last of Quake's great precomputed ideas gets rid of them.</p>
+</article>
+
+<nav class="steps-nav bottom">
+  <a href="../25-collision/index.html">← Step 25: Moving in 3D</a>
+  <a href="../27-pvs/index.html">Step 27: Potentially visible sets →</a>
+</nav>
+
+<script src="../../common/diagram.js"></script>
+<script src="math3d.js"></script>
+<script src="camera.js"></script>
+<script src="raster.js"></script>
+<script src="colormap.js"></script>
+<script src="textures.js"></script>
+<script src="brushes.js"></script>
+<script src="bsp3d.js"></script>
+<script src="level.js"></script>
+<script src="renderer3d.js"></script>
+<script src="trace.js"></script>
+<script src="player.js"></script>
+<script src="lightmap.js"></script>
+<script src="../../common/diagram3d.js"></script>
+<script src="demo.js"></script>
+</body>
+</html>
