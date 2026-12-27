@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planes and clipping</title>
+<link rel="stylesheet" href="../../common/style.css">
+</head>
+<body>
+<nav class="steps-nav">
+  <a href="../20-camera3d/index.html">← Step 20: A camera that looks up</a>
+  <a href="../../index.html">↑ Contents</a>
+  <a href="../22-texturing/index.html">Step 22: Filling and texturing polygons →</a>
+</nav>
+
+<article>
+<p class="kicker">Part 5 · Step 21</p>
+<h1>Planes and clipping</h1>
+<p class="lede">A wall used to be cut at one line, the near plane. A polygon in 3D has to be cut to the whole
+view: near plane, left, right, top and bottom. All five cuts are the same operation, “keep the part in
+front of a plane”, and we'll use that one operation in nearly every step that follows.</p>
+
+<h2>A plane is a direction and a distance</h2>
+<p>Step 15 asked which side of a <em>line</em> a point is on. In 3D the thing with two sides is a
+<strong>plane</strong>, a flat surface that goes on for ever. The handiest way to write one down is
+with its <strong>normal</strong> <code>n</code>, a unit vector sticking straight out of it, and a number
+<code>d</code>, how far the plane is from the origin along that normal. A point <code>p</code> is on the
+plane when</p>
+<p class="math">n · p = d</p>
+<p>This is step 1's projection. Every point of the plane reaches equally far along
+<code>n</code>. And if a point isn't on the plane, the difference tells us exactly how far off it is, and on
+which side:</p>
+<pre><code>function distance(plane, p) { return dot(plane.n, p) - plane.d; }   // &gt; 0: in front, &lt; 0: behind</code></pre>
+<p>One dot product and one subtraction. It's hard to overstate how much of Quake is this line.</p>
+
+<h2>The cross product</h2>
+<p>Usually we have a polygon and need its plane. Two of its edges, <code>a</code> and <code>b</code>, lie in
+it, so we need a vector at right angles to both. That's the <strong>cross product</strong>:</p>
+<pre><code>function cross(a, b) {
+  return [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],     // step 15's 2D cross product
+  ];
+}</code></pre>
+<p>Look at the last line. It's the <code>cross</code> from step 15, whose sign said whether <code>b</code>
+was to the right or left of <code>a</code> on the map. The other two lines are the same formula as seen along
+the <code>x</code> and the <code>y</code> axis. To check that the result really is perpendicular, take its
+dot product with <code>a</code>: every term appears twice, once with plus and once with minus, and it
+all cancels to 0.</p>
+<p>There are two directions at right angles to a surface, so the order of the points decides which one we get.
+Part 4's rule carries over: list a polygon's corners <strong>clockwise as seen from its
+front</strong>, and <code>cross(b − a, c − a)</code> points towards the viewer. Scale it to length 1 and
+that's <code>n</code>. <code>d</code> is <code>n · a</code>, for any corner <code>a</code>.</p>
+<p>That gives us back-face culling again, for free: we see a polygon's front only if the eye is in front of its
+plane, <code>distance(plane, eye) &gt; 0</code>.</p>
+
+<h2>Cutting a polygon with a plane</h2>
+<p>Walk round the polygon's edges, keeping an eye on the signed distance of each corner:</p>
+<ul>
+  <li>Keep every corner in front of the plane.</li>
+  <li>Wherever an edge goes from one side to the other, add a new corner where it crosses.</li>
+</ul>
+<p>The distance changes evenly along an edge, from <code>da</code> to <code>db</code>, so it reaches 0 at the
+fraction <code>da / (da − db)</code> of the way. That's step 16's <code>f</code>, without assuming anything
+about the plane.</p>
+<pre><code>function clipPolygon(points, plane) {
+  const out = [];
+  let a = points[points.length - 1], da = distance(plane, a);
+  for (const b of points) {
+    const db = distance(plane, b);
+    if ((da &gt;= 0) !== (db &gt;= 0)) out.push(lerp(a, b, da / (da - db)));   // the edge crosses
+    if (db &gt;= 0) out.push(b);
+    a = b; da = db;
+  }
+  return out;
+}</code></pre>
+<p>This is the <strong>Sutherland–Hodgman</strong> algorithm, from 1974. A convex polygon stays convex when you cut
+it, gains at most one corner, and keeps its clockwise order. So the output can go straight into the next
+cut.</p>
+
+<figure class="demo">
+  <canvas id="c-canvas" width="640" height="320"></canvas>
+  <div class="readout" id="c-readout"></div>
+  <figcaption>Drag the corners, or the two handles of the plane (seen edge-on, so it looks like a line; its
+  normal is the <span style="color:#ef476f">arrow</span>). Each corner shows its signed distance. The filled part
+  is what <code>clipPolygon</code> returns, with new corners in white.</figcaption>
+</figure>
+
+<h2>The view frustum</h2>
+<p>What can the camera see? Everything inside a pyramid that starts at the eye and passes through the four
+edges of the screen, minus the tip, cut off by the near plane. That shape is called the
+<strong>view frustum</strong>, and it's exactly the set of points in front of five planes.</p>
+<p>Take the left edge of the screen. From step 20, a point is to the right of it when
+<code>u / v ≥ −tan(FOV/2)</code>. For points ahead of us that's the same as
+<code>u + tan·v ≥ 0</code>. And since <code>u</code> and <code>v</code> are dot products with
+<code>right</code> and <code>fwd</code>, so is the whole left-hand side:</p>
+<p class="math">(right + tan·fwd) · (q − pos) ≥ 0</p>
+<p>So <code>right + tan·fwd</code>, scaled to length 1, is the normal of the left plane, and since the plane goes
+through the eye, <code>d = n · pos</code>. The other three are the same with signs and axes changed.</p>
+<pre><code>const through = (n) =&gt; { n = normalize(n); return makePlane(n, dot(n, pos)); };
+return [
+  makePlane(fwd, dot(fwd, pos) + NEAR_PLANE),
+  through(addScaled(right, fwd, tx)),              // left
+  through(addScaled(scale(right, -1), fwd, tx)),   // right
+  through(addScaled(up, fwd, ty)),                 // bottom
+  through(addScaled(scale(up, -1), fwd, ty)),      // top
+];</code></pre>
+<p>These planes are in <em>world</em> space. That means polygons can be cut before they're moved into camera
+space, and what's thrown away never costs a matrix multiplication. After the five cuts, every corner that's left has
+<code>v ≥ NEAR</code> and lands on the screen. Projecting it is safe, and the code that fills pixels
+never has to check whether it's inside the picture.</p>
+
+<figure class="demo">
+  <div class="game" id="f-game">
+    <canvas class="view" id="f-view" width="320" height="200"></canvas>
+    <canvas class="view" id="f-out" width="350" height="250" style="flex:2 1 350px"></canvas>
+  </div>
+  <div class="controls">
+    <label><input type="checkbox" id="f-sides" checked> left and right</label>
+    <label><input type="checkbox" id="f-tops" checked> top and bottom</label>
+    <label><input type="checkbox" id="f-near" checked> near</label>
+    <label><input type="checkbox" id="f-cull" checked> back-face culling</label>
+  </div>
+  <div class="readout" id="f-readout"></div>
+  <figcaption>Left: what the camera sees. Right: the same scene from outside (drag to walk round it), with the
+  frustum in yellow. Solid pieces survive the clipping, thin outlines are what was cut away. Click the left view
+  and fly as in step 20.</figcaption>
+</figure>
+
+<div class="try">
+<ul>
+  <li>Turn slowly and watch a box in the right-hand picture get sliced by the edge of the view. A square face can
+  end up with 5 or more corners.</li>
+  <li>Untick <em>left and right</em>. The left picture doesn't change, because the canvas throws
+  away what doesn't fit, but the outside view shows how much is now being kept for nothing.</li>
+  <li>Untick back-face culling. The far sides of the boxes come back, and the number of polygons left to draw goes up two or three times.</li>
+</ul>
+</div>
+
+<aside class="retro quake">
+<h3>Four planes and cached edges</h3>
+<p>Quake clips against the four side planes in world space, just like this, in <code>R_ClipEdge</code>. It
+has no fifth plane. The four sides meet at the eye, so nothing behind it can survive them, and the few
+points that come out extremely close to the eye have their depth clamped to a small minimum instead.</p>
+<p>As the name says, Quake works on <em>edges</em>, not whole polygons. Nearly every edge in a level is
+shared by two polygons, so Quake remembers what it worked out for an edge and reuses it when the
+neighbour comes along. Clipping and projecting were expensive enough on a Pentium for that to matter. We'll
+work with edges in step 28.</p>
+<p>Before clipping anything, Quake tests whole branches of its BSP tree against the same planes, using bounding
+boxes. A box that's entirely behind one plane is skipped with everything in it, and a box that's entirely in front
+of a plane doesn't need to be cut by it. We'll do the first of those in step 24.</p>
+</aside>
+
+<h2>Next</h2>
+<p>We have a convex polygon that's guaranteed to be on the screen. Now to fill it with pixels, and with a texture that
+stays put when the polygon is tilted in every direction at once.</p>
+</article>
+
+<nav class="steps-nav bottom">
+  <a href="../20-camera3d/index.html">← Step 20: A camera that looks up</a>
+  <a href="../22-texturing/index.html">Step 22: Filling and texturing polygons →</a>
+</nav>
+
+<script src="../../common/diagram.js"></script>
+<script src="math3d.js"></script>
+<script src="camera.js"></script>
+<script src="scene.js"></script>
+<script src="../../common/diagram3d.js"></script>
+<script src="demo.js"></script>
+</body>
+</html>
